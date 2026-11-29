@@ -7,6 +7,7 @@ import { findConflict, lockCar } from "@/lib/availability";
 import { cleanPushToken } from "@/lib/push";
 import { validPoint, yandexLink } from "@/lib/geo";
 import { MAX_DOCS_PER_BOOKING, hashIp, isDocId } from "@/lib/documents";
+import { authCustomer } from "@/lib/customer";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ type Body = {
   returnType?: string; returnAddress?: string; returnLat?: number; returnLng?: number;
   // /api/documents qaytargan hujjat id'lari (ixtiyoriy)
   documents?: unknown;
+  // Ilova profili (hujjatlari profilda bo'lsa, bronda qayta so'ralmaydi)
+  customerId?: string; customerKey?: string;
 };
 
 const mapLink = (p: { lat: number; lng: number } | null) => (p ? ` (<a href="${yandexLink(p.lat, p.lng)}">xaritada</a>)` : "");
@@ -66,6 +69,7 @@ export async function POST(req: Request) {
   const fromIp = await prisma.booking.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 60 * 60_000) } } });
   if (fromIp >= 10) return NextResponse.json({ error: "rate" }, { status: 429 });
   const accessKey = randomBytes(16).toString("hex");
+  const customer = await authCustomer(body.customerId, body.customerKey);
 
   const days = rentalDays(startAt, endAt);
   const total = totalPrice(car, days);
@@ -79,7 +83,7 @@ export async function POST(req: Request) {
       if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue; // kod takrorlansa qayta urinamiz
       const created = await tx.booking.create({
         data: {
-          code, accessKey, ipHash, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken,
+          code, accessKey, ipHash, customerId: customer?.id, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken,
           lat: point?.lat, lng: point?.lng,
           returnType, retAddress: returnAddress, retLat: returnPoint?.lat, retLng: returnPoint?.lng,
         },
@@ -98,9 +102,12 @@ export async function POST(req: Request) {
   const booking = result;
   if (!booking) return bad("server", 500);
   const docs = docIds.length ? await prisma.bookingDocument.findMany({ where: { bookingId: booking.id }, select: { kind: true } }) : [];
-  const docLine = docs.length
-    ? `📎 Hujjatlar: ${docs.map((d) => (d.kind === "LICENSE" ? "prava" : "pasport")).join(", ")} (admin panelda)`
-    : "📎 Hujjat yuklanmagan";
+  const CUSTOMER_STATUS = { NONE: "hujjat yo'q", PENDING: "tekshirilmoqda", VERIFIED: "✅ tasdiqlangan", REJECTED: "rad etilgan" } as const;
+  const docLine = customer && customer.status !== "NONE"
+    ? `📎 Profil hujjatlari: ${CUSTOMER_STATUS[customer.status]} (admin panelda)`
+    : docs.length
+      ? `📎 Hujjatlar: ${docs.map((d) => (d.kind === "LICENSE" ? "prava" : "pasport")).join(", ")} (admin panelda)`
+      : "📎 Hujjat yuklanmagan";
 
   const fmt = (d: Date) => new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
   await notifyTelegram(

@@ -167,6 +167,19 @@ export async function moderateReview(fd: FormData) {
   redirect(back.startsWith("/admin/reviews") ? back : "/admin/reviews");
 }
 
+// Ilova profilidagi hujjatlarni tasdiqlash yoki rad etish
+export async function verifyCustomer(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const op = String(fd.get("op"));
+  const back = String(fd.get("back") ?? "");
+  const note = String(fd.get("adminNote") ?? "").trim().slice(0, 300) || null;
+  if (op === "VERIFIED" || op === "REJECTED")
+    await prisma.customer.update({ where: { id }, data: { status: op, adminNote: op === "REJECTED" ? note : null } }).catch(() => {});
+  revalidatePath("/admin/customers");
+  redirect(back.startsWith("/admin") ? back : "/admin/customers");
+}
+
 // Mijoz hujjatlari suratini Blob'dan va bazadan o'chiradi (ijara tugagach kerak bo'lmasa)
 export async function deleteBookingDocuments(fd: FormData) {
   await requireAdmin();

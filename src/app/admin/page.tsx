@@ -60,7 +60,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
   const monthAgo = new Date(Date.now() - 30 * 86_400_000);
 
   const [bookings, counts, today, month, active] = await Promise.all([
-    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: { select: { brand: true, model: true } }, documents: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } } }, orderBy: { createdAt: "desc" }, take: 100 }),
+    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: { select: { brand: true, model: true } }, documents: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } }, customer: { select: { status: true, documents: { select: { id: true, kind: true } } } } }, orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.booking.groupBy({ by: ["status"], _count: true }),
     prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
     prisma.booking.count({ where: { createdAt: { gte: monthAgo } } }),
@@ -138,7 +138,26 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
               </div>
             </div>
             {b.comment && <p className="mt-3 rounded-lg bg-raised p-3 text-sm text-muted">💬 {b.comment}</p>}
-            <Documents bookingId={b.id} docs={b.documents} back={back} />
+            {b.customer && b.customer.documents.length > 0 ? (
+              <div className="mt-3 rounded-lg border border-line p-3">
+                <p className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-dim">
+                  <Icon name="badge" className="!text-[14px]" />Profil hujjatlari
+                  <Link href="/admin/customers" className={`badge normal-case tracking-normal ${b.customer.status === "VERIFIED" ? "bg-emerald-500/20 text-emerald-300" : b.customer.status === "REJECTED" ? "bg-danger/15 text-danger" : "bg-gold text-ink"}`}>
+                    {b.customer.status === "VERIFIED" ? "Tasdiqlangan" : b.customer.status === "REJECTED" ? "Rad etilgan" : "Tekshirish kerak"}
+                  </Link>
+                </p>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {b.customer.documents.map((d) => (
+                    <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="group block w-36">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/api/admin/documents/${d.id}`} alt={DOC_LABEL[d.kind]} loading="lazy" className="h-24 w-36 rounded-md border border-line bg-raised object-cover group-hover:border-gold" />
+                      <span className="mt-1 block text-xs text-muted group-hover:text-gold">{DOC_LABEL[d.kind]}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {b.documents.length > 0 || !b.customer?.documents.length ? <Documents bookingId={b.id} docs={b.documents} back={back} /> : null}
             {QUICK[b.status].length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 {QUICK[b.status].map((q) => (

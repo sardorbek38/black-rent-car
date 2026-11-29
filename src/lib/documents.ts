@@ -61,7 +61,7 @@ export async function saveDocument(bytes: Uint8Array, kind: DocKind, ipHash: str
 /** Bron bilan bog'lanmagan eski fayllarni o'chiradi (mijoz yuklab, bronni yubormagan holat). */
 export async function cleanupOrphans() {
   const old = await prisma.bookingDocument.findMany({
-    where: { bookingId: null, createdAt: { lt: new Date(Date.now() - 86_400_000) } },
+    where: { bookingId: null, customerId: null, createdAt: { lt: new Date(Date.now() - 86_400_000) } },
     take: 20,
   });
   for (const d of old) await removeDocument(d).catch(() => {});
