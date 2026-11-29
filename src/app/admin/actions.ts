@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { BookingStatus, CarClass, BodyType, Fuel, CarStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { findConflict, lockCar } from "@/lib/availability";
+import { sendStatusPush } from "@/lib/push";
 import { checkAdminPassword, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
 
@@ -46,9 +47,10 @@ export async function updateBooking(fd: FormData) {
   const back = String(fd.get("back") ?? "");
   const backUrl = back.startsWith("/admin") ? back : "/admin";
 
+  let changed = false;
   // Tasdiqlash/ijaraga berishda shu mashinaning boshqa tasdiqlangan broniga to'qnashmasligini tekshiramiz
   const clash = await prisma.$transaction(async (tx) => {
-    const b = await tx.booking.findUnique({ where: { id }, select: { carId: true, startAt: true, endAt: true } });
+    const b = await tx.booking.findUnique({ where: { id }, select: { carId: true, startAt: true, endAt: true, status: true } });
     if (!b) return null;
     if (status === "CONFIRMED" || status === "ACTIVE") {
       await lockCar(tx, b.carId);
@@ -56,8 +58,11 @@ export async function updateBooking(fd: FormData) {
       if (other) return other.code;
     }
     await tx.booking.update({ where: { id }, data: { ...(status && { status }), ...(adminNote !== undefined && { adminNote }) } });
+    if (status && status !== b.status) changed = true;
     return null;
   });
+  // Status o'zgargan bo'lsa, ilovadan bron qilgan mijozga push yuboramiz (xato bo'lsa jim o'tadi)
+  if (changed) await sendStatusPush(id);
   revalidatePath("/admin");
   const url = new URL(backUrl, "http://x");
   url.searchParams.delete("clash");

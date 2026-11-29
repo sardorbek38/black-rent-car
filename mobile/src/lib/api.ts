@@ -45,6 +45,7 @@ export type BookingInput = {
   address?: string;
   comment?: string;
   locale: "uz" | "ru";
+  pushToken?: string;
 };
 
 export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "rate" | "server" | "network" | "busy";

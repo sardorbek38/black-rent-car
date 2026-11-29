@@ -90,6 +90,8 @@ model Booking {
   status     BookingStatus @default(NEW)
   adminNote  String?
   locale     String        @default("uz")
+  // Ilovadan kelgan bron uchun Expo push token (status o'zgarsa mijozga bildirishnoma)
+  pushToken  String?
   createdAt  DateTime      @default(now())
 
   @@index([phone, createdAt])

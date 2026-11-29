@@ -8,6 +8,7 @@ import { DateSheet } from "../../components/DateSheet";
 import { BackHeader } from "../../components/Header";
 import { GoldButton, Icon, type IconName } from "../../components/ui";
 import { createBooking, fetchBusy, fetchCar, type BookingError } from "../../lib/api";
+import { getPushToken } from "../../lib/push";
 import { rangeBlocked, startBlocked, type BusyRange } from "../../lib/busy";
 import { formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
 import { carImage } from "../../lib/images";
@@ -88,9 +89,10 @@ export default function Book() {
     try {
       const carId = car.id ?? (await fetchCar(car.slug).catch(() => null))?.id;
       if (!carId) return setError("network");
+      const pushToken = (await getPushToken()) ?? undefined;
       const res = await createBooking({
         carId, name: name.trim(), phone: `+998${digits}`, startAt: start.toISOString(), endAt: end.toISOString(),
-        pickupType: pickup, address: pickup === "DELIVERY" ? address.trim() : undefined, comment: comment.trim() || undefined, locale,
+        pickupType: pickup, address: pickup === "DELIVERY" ? address.trim() : undefined, comment: comment.trim() || undefined, locale, pushToken,
       });
       if (!res.ok) {
         if (res.error === "busy") loadBusy();

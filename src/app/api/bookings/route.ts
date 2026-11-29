@@ -4,12 +4,13 @@ import { prisma } from "@/lib/db";
 import { formatSum, normalizePhone, prettyPhone, rentalDays, totalPrice } from "@/lib/format";
 import { escapeHtml, notifyTelegram } from "@/lib/telegram";
 import { findConflict, lockCar } from "@/lib/availability";
+import { cleanPushToken } from "@/lib/push";
 
 export const runtime = "nodejs";
 
 type Body = {
   carId?: string; name?: string; phone?: string; startAt?: string; endAt?: string;
-  pickupType?: string; address?: string; comment?: string; locale?: string; website?: string;
+  pickupType?: string; address?: string; comment?: string; locale?: string; website?: string; pushToken?: string;
 };
 
 const bad = (field: string, status = 400) => NextResponse.json({ error: "invalid", field }, { status });
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
   if (pickupType === "DELIVERY" && !address) return bad("address");
   const comment = (body.comment ?? "").trim().slice(0, 500) || null;
   const locale = body.locale === "ru" ? "ru" : "uz";
+  const pushToken = cleanPushToken(body.pushToken);
 
   const car = body.carId ? await prisma.car.findUnique({ where: { id: body.carId } }) : null;
   if (!car || !car.isVisible) return bad("server", 404);
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
       const code = `BR-${randomInt(100000, 999999)}`;
       if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue; // kod takrorlansa qayta urinamiz
       return tx.booking.create({
-        data: { code, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale },
+        data: { code, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken },
       });
     }
     return null;
