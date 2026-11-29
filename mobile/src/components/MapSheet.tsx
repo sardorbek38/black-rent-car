@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { reverseGeocode } from "../lib/api";
-import type { Dict, Locale } from "../lib/i18n";
+import { apiLocale, type Dict, type Locale } from "../lib/i18n";
 import { API_BASE } from "../lib/site";
 import { c, t } from "../lib/theme";
 import { GoldButton, Icon } from "./ui";
@@ -53,7 +53,7 @@ export function MapSheet({ visible, value, onClose, onDone, locale, d }: {
     setPoint(p);
     const my = ++seq.current;
     setFinding(true);
-    const a = await reverseGeocode(p.lat, p.lng, locale);
+    const a = await reverseGeocode(p.lat, p.lng, apiLocale(locale));
     if (my !== seq.current) return;
     setAddress(a);
     setFinding(false);

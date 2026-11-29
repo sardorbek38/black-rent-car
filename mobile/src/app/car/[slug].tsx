@@ -4,13 +4,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PriceLine, gearbox } from "../../components/CarCards";
+import { Heart, PriceLine, gearbox } from "../../components/CarCards";
+import { PhotoViewer } from "../../components/PhotoViewer";
 import { BackHeader } from "../../components/Header";
 import { Reviews } from "../../components/Reviews";
 import { DarkButton, FadeIn, Icon, SectionTitle, tap, type IconName } from "../../components/ui";
 import { formatSum } from "../../lib/format";
 import { carImage } from "../../lib/images";
 import { API_BASE, site, telegramHref } from "../../lib/site";
+import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
 
@@ -20,6 +22,7 @@ export default function CarScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
+  const [viewer, setViewer] = useState<number | null>(null);
   const car = cars.find((x) => x.slug === slug);
 
   if (!car) {
@@ -58,7 +61,7 @@ export default function CarScreen() {
   ];
 
   const share = () =>
-    Share.share({ message: `${d.car.shareText.replace("{car}", name)}\n${API_BASE}/${locale}/cars/${car.slug}\n${site.phone}` }).catch(() => {});
+    Share.share({ message: `${d.car.shareText.replace("{car}", name)}\n${API_BASE}/${apiLocale(locale)}/cars/${car.slug}\n${site.phone}` }).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
@@ -73,15 +76,22 @@ export default function CarScreen() {
             onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
             scrollEventThrottle={64}
           >
-            {car.images.map((img) => (
-              <View key={img} style={{ width, height: 320 }}>
-                <Image source={carImage(img)} style={StyleSheet.absoluteFill} contentFit="cover" />
+            {car.images.map((img, i) => (
+              <Pressable key={img} onPress={() => setViewer(i)} style={{ width, height: 320 }}>
+                <Image source={carImage(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
                 <LinearGradient colors={["rgba(19,19,19,0.4)", "transparent", c.surface]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-              </View>
+              </Pressable>
             ))}
           </ScrollView>
-          <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
-            <Icon name="share" size={20} color={c.onSurface} />
+          <View style={s.topBtns}>
+            <Heart slug={car.slug} size={22} style={{ width: 44, height: 44, borderRadius: 22 }} />
+            <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
+              <Icon name="share" size={20} color={c.onSurface} />
+            </Pressable>
+          </View>
+          <Pressable onPress={() => setViewer(page)} style={s.photoCount}>
+            <Icon name="photo-library" size={14} color={c.onSurface} />
+            <Text style={[t.labelSm, { color: c.onSurface }]}>{page + 1}/{car.images.length} {d.car.photos}</Text>
           </Pressable>
           <View style={s.dots}>
             {car.images.map((img, i) => <View key={img} style={[s.dot, i === page && s.dotActive]} />)}
@@ -101,7 +111,7 @@ export default function CarScreen() {
             <Text style={[t.headlineLgMobile, { lineHeight: 32 }]}>
               {car.brand} <Text style={{ fontFamily: f.heroItalic, color: c.primary }}>{car.model}</Text>
             </Text>
-            <Text style={[t.bodySm, { lineHeight: 21 }]}>{locale === "ru" ? car.descriptionRu : car.descriptionUz}</Text>
+            <Text style={[t.bodySm, { lineHeight: 21 }]}>{locale === "uz" ? car.descriptionUz : car.descriptionRu}</Text>
           </FadeIn>
 
           {/* 4 ta xususiyat */}
@@ -169,6 +179,8 @@ export default function CarScreen() {
         </View>
       </ScrollView>
 
+      <PhotoViewer images={car.images} index={viewer} onClose={() => setViewer(null)} key={viewer ?? -1} />
+
       {/* Pastki panel */}
       <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <Pressable accessibilityLabel={d.common.callFull} onPress={() => Linking.openURL(site.phoneHref)} style={s.round}>
@@ -191,7 +203,9 @@ export default function CarScreen() {
 }
 
 const s = StyleSheet.create({
-  share: { position: "absolute", top: 16, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(14,14,14,0.7)", alignItems: "center", justifyContent: "center" },
+  topBtns: { position: "absolute", top: 16, right: 16, flexDirection: "row", gap: 10 },
+  photoCount: { position: "absolute", bottom: 40, right: 16, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  share: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(14,14,14,0.7)", alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 16, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(53,53,52,0.8)" },
   dotActive: { width: 24, backgroundColor: c.primary },

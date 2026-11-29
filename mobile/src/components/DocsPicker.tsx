@@ -20,6 +20,29 @@ async function shrink(a: ImagePicker.ImagePickerAsset) {
   return r.uri;
 }
 
+/** Kamera yoki galereyadan bitta rasm. Hujjat uchun 1800px JPEG fayl, avatar uchun 256px base64 (telefonda saqlanadi). */
+export async function pickPhoto(from: "camera" | "gallery", d: Dict, mode: "doc" | "avatar" = "doc"): Promise<string | null> {
+  const perm = from === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted && from === "camera") { Alert.alert(d.form.docNoPerm); return null; }
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.9, allowsEditing: mode === "avatar", aspect: [1, 1] };
+  const res = from === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (res.canceled || !res.assets?.[0]) return null;
+  const a = res.assets[0];
+  if (mode === "doc") return shrink(a);
+  const r = await manipulateAsync(a.uri, [{ resize: { width: 256, height: 256 } }], { compress: 0.7, format: SaveFormat.JPEG, base64: true });
+  return r.base64 ? `data:image/jpeg;base64,${r.base64}` : r.uri;
+}
+
+/** Kamera yoki galereya tanlash oynasi (web'da darhol galereya) */
+export function askSource(title: string, d: Dict, cb: (from: "camera" | "gallery") => void) {
+  if (Platform.OS === "web") return cb("gallery");
+  Alert.alert(title, undefined, [
+    { text: d.form.docCamera, onPress: () => cb("camera") },
+    { text: d.form.docGallery, onPress: () => cb("gallery") },
+    { text: d.form.docCancel, style: "cancel" },
+  ]);
+}
+
 /** bare: sarlavhasiz (bron formasida bo'lim sarlavhasi bor) */
 export function DocsPicker({ value, onChange, d, bare }: { value: DocsState; onChange: (fn: (p: DocsState) => DocsState) => void; d: Dict; bare?: boolean }) {
   const fd = d.form;

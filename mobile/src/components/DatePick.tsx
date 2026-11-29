@@ -9,10 +9,12 @@ import { c, f } from "../lib/theme";
 export const WEEK = {
   uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"],
   ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"],
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
 };
 export const MONTH = {
   uz: ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"],
   ru: ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
 const DAY_W = 60;
 const HOUR_W = 66;

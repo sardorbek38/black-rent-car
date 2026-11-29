@@ -6,12 +6,11 @@ import { c } from "../../lib/theme";
 export default function TabsLayout() {
   const { t } = useStore();
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.surface } }}>
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.surface }, animation: "shift" }}>
       <Tabs.Screen name="index" options={{ title: t.tabs.home }} />
       <Tabs.Screen name="cars" options={{ title: t.tabs.cars }} />
-      <Tabs.Screen name="book" options={{ title: t.tabs.book }} />
+      <Tabs.Screen name="bookings" options={{ title: t.tabs.bookings }} />
       <Tabs.Screen name="profile" options={{ title: t.tabs.profile }} />
-      <Tabs.Screen name="contacts" options={{ title: t.tabs.contacts }} />
     </Tabs>
   );
 }

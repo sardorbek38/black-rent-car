@@ -37,11 +37,13 @@ export default function RootLayout() {
         <StoreProvider>
           <ProfileProvider>
           <StatusBar style="light" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface }, animation: "slide_from_right", animationDuration: 280 }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="car/[slug]" />
             <Stack.Screen name="book/[slug]" />
             <Stack.Screen name="done" options={{ gestureEnabled: false, animation: "fade" }} />
+            <Stack.Screen name="receipt/[code]" options={{ animation: "slide_from_bottom" }} />
+            <Stack.Screen name="support" />
           </Stack>
           </ProfileProvider>
         </StoreProvider>

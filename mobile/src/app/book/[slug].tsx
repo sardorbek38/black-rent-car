@@ -16,6 +16,7 @@ import { rangeBlocked, startBlocked, type BusyRange } from "../../lib/busy";
 import { formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
 import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
+import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
 
@@ -51,16 +52,19 @@ function Field({ label, extra, children, error }: { label: string; extra?: strin
 
 export default function Book() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { t: d, locale, cars } = useStore();
+  const { t: d, locale, cars, range } = useStore();
   const insets = useSafeAreaInsets();
   const car = cars.find((x) => x.slug === slug);
-  const { profile, saveProfile, addBooking } = useProfile();
+  const { profile, saveProfile, addBooking, creds, info, pushEnabled } = useProfile();
+  // Profilda ikkala hujjat bor bo'lsa, bronda qayta so'ralmaydi
+  const profileDocs = !!creds && !!info && info.status !== "NONE" && info.status !== "REJECTED";
 
   // Profil to'ldirilgan bo'lsa ism va raqam o'zi yoziladi
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
-  const [start, setStart] = useState(defaultStart);
-  const [end, setEnd] = useState(() => new Date(defaultStart().getTime() + 86_400_000));
+  // Bosh sahifada sana tanlangan bo'lsa, forma shu sanalar bilan ochiladi
+  const [start, setStart] = useState(() => (range && range.start.getTime() > Date.now() ? range.start : defaultStart()));
+  const [end, setEnd] = useState(() => (range && range.start.getTime() > Date.now() ? range.end : new Date(defaultStart().getTime() + 86_400_000)));
   const [sheet, setSheet] = useState<"start" | "end" | null>(null);
   const [pickup, setPickup] = useState<"OFFICE" | "DELIVERY">("DELIVERY");
   const [address, setAddress] = useState("");
@@ -114,10 +118,10 @@ export default function Book() {
     try {
       const carId = car.id ?? (await fetchCar(car.slug).catch(() => null))?.id;
       if (!carId) return setError("network");
-      const pushToken = (await getPushToken()) ?? undefined;
+      const pushToken = pushEnabled ? (await getPushToken()) ?? undefined : undefined;
       const res = await createBooking({
         carId, name: name.trim(), phone: `+998${digits}`, startAt: start.toISOString(), endAt: end.toISOString(),
-        pickupType: pickup, address: pickup === "DELIVERY" ? address.trim() : undefined, comment: comment.trim() || undefined, locale, pushToken,
+        pickupType: pickup, address: pickup === "DELIVERY" ? address.trim() : undefined, comment: comment.trim() || undefined, locale: apiLocale(locale), pushToken,
         ...(pickup === "DELIVERY" && point ? { lat: point.lat, lng: point.lng } : {}),
         returnType: ret,
         ...(ret === "DELIVERY"
@@ -126,6 +130,7 @@ export default function Book() {
             : { returnAddress: retAddress.trim(), returnLat: retPoint?.lat, returnLng: retPoint?.lng }
           : {}),
         documents: Object.values(docs).map((x) => x.id).filter((x): x is string => !!x),
+        ...(creds ? { customerId: creds.id, customerKey: creds.key } : {}),
       });
       if (!res.ok) {
         if (res.error === "busy") loadBusy();
@@ -295,7 +300,17 @@ export default function Book() {
           </Section>
 
           <Section step={4} title={d.form.docsTitle} right={<Text style={[t.labelSm, { color: c.outline }]}>{d.form.optional}</Text>} delay={180}>
-            <DocsPicker value={docs} onChange={setDocs} d={d} bare />
+            {profileDocs ? (
+              <View style={s.docsOk}>
+                <Icon name={info?.status === "VERIFIED" ? "verified" : "hourglass-top"} size={22} color={info?.status === "VERIFIED" ? c.green : c.secondary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={t.labelLg}>{info?.status === "VERIFIED" ? d.form.docsVerified : d.account.docStatus.PENDING}</Text>
+                  <Text style={[t.bodySm, { fontSize: 12 }]}>{d.form.docsFromProfile}</Text>
+                </View>
+              </View>
+            ) : (
+              <DocsPicker value={docs} onChange={setDocs} d={d} bare />
+            )}
           </Section>
 
           <Section step={5} title={d.form.stepExtra} delay={240}>
@@ -392,6 +407,7 @@ export default function Book() {
 
 const s = StyleSheet.create({
   carCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: c.goldHairline },
+  docsOk: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.container, borderRadius: 12, padding: 14 },
   section: { backgroundColor: c.low, borderRadius: 18, padding: 14, gap: 14, borderWidth: 1, borderColor: c.hairline },
   daysPill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: c.goldTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   fromProfile: { ...t.labelSm, color: c.green, backgroundColor: "rgba(52,211,153,0.12)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },

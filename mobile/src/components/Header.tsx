@@ -26,7 +26,7 @@ export function BrandHeader() {
         </View>
         <Pressable
           accessibilityLabel="Tilni tanlash"
-          onPress={() => setLocale(locale === "uz" ? "ru" : "uz")}
+          onPress={() => setLocale(locale === "uz" ? "ru" : locale === "ru" ? "en" : "uz")}
           style={({ pressed }) => [s.lang, pressed && { opacity: 0.7 }]}
           hitSlop={6}
         >

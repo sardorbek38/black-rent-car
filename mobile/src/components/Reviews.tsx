@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { fetchReviews, sendReview, type ReviewError, type Reviews as Data } from "../lib/api";
-import type { Dict, Locale } from "../lib/i18n";
+import { apiLocale, type Dict, type Locale } from "../lib/i18n";
 import { c, f, t } from "../lib/theme";
 import { GoldButton, Icon, SectionTitle, Skeleton } from "./ui";
 
@@ -35,13 +35,13 @@ export function Reviews({ slug, locale, d }: { slug: string; locale: Locale; d: 
     if (text.trim().length < 5) return setError("text");
     setError(null);
     setState("sending");
-    const res = await sendReview({ slug, name: name.trim(), rating, text: text.trim(), locale });
+    const res = await sendReview({ slug, name: name.trim(), rating, text: text.trim(), locale: apiLocale(locale) });
     if (res.ok) return setState("done");
     setError(res.error);
     setState("idle");
   };
 
-  const dateFmt = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "uz-UZ", { day: "numeric", month: "long", year: "numeric" });
+  const dateFmt = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "uz-UZ", { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <View style={{ gap: 10 }}>

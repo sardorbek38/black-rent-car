@@ -3,11 +3,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatSum } from "../lib/format";
+import { useProfile } from "../lib/profile";
 import type { Dict } from "../lib/i18n";
 import { carImage } from "../lib/images";
 import { c, f, t } from "../lib/theme";
 import type { Car, CarClass } from "../lib/types";
-import { GlassBadge, GoldButton, Icon, PressScale, type IconName } from "./ui";
+import { GlassBadge, GoldButton, Icon, PressScale, tap, type IconName } from "./ui";
 
 export const classIcon: Record<CarClass, IconName> = { PREMIUM: "star", BUSINESS: "work", COMFORT: "event-seat", ECONOM: "eco" };
 
@@ -18,18 +19,49 @@ export function priceText(v: number | null, d: Dict) {
 }
 
 const openCar = (slug: string) => router.push(`/car/${slug}`);
+
+/** Sevimlilarga qo'shish (yurakcha). Telefonda saqlanadi. */
+export function Heart({ slug, size = 20, style }: { slug: string; size?: number; style?: object }) {
+  const { favorites, toggleFavorite } = useProfile();
+  const on = favorites.includes(slug);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      hitSlop={8}
+      onPress={() => { tap(on ? "light" : "medium"); toggleFavorite(slug); }}
+      style={({ pressed }) => [s.heart, on && s.heartOn, pressed && { transform: [{ scale: 0.88 }] }, style]}
+    >
+      <Icon name={on ? "favorite" : "favorite-border"} size={size} color={on ? "#FF6B6B" : c.onSurface} />
+    </Pressable>
+  );
+}
+
+/** Bo'sh / Band belgisi. free: tanlangan sanalar bo'yicha (null = sanasiz, mashina holatiga qaraladi) */
+export function AvailBadge({ car, d, free }: { car: Car; d: Dict; free?: boolean | null }) {
+  const ok = free ?? car.status === "AVAILABLE";
+  return (
+    <View style={[s.avail, { backgroundColor: ok ? "rgba(16,40,30,0.85)" : "rgba(50,16,16,0.85)" }]}>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ok ? c.green : c.error }} />
+      <Text style={[t.labelSm, { color: ok ? c.green : c.error, fontFamily: f.display, textTransform: "uppercase" }]}>{ok ? d.common.available : d.common.busy}</Text>
+    </View>
+  );
+}
 const bookCar = (slug: string) => router.push(`/book/${slug}`);
 
 /** Bosh sahifadagi gorizontal karusel kartasi (280px) */
-export function CarouselCard({ car, d }: { car: Car; d: Dict }) {
+export function CarouselCard({ car, d, free }: { car: Car; d: Dict; free?: boolean | null }) {
   return (
     <PressScale onPress={() => openCar(car.slug)} style={s.carousel}>
       <View style={{ height: 168, backgroundColor: c.lowest }}>
         <Image source={carImage(car.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
         <LinearGradient colors={["rgba(0,0,0,0.35)", "transparent", c.low]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
-        <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", justifyContent: "space-between" }}>
-          <GlassBadge label={d.carClass[car.carClass]} icon={classIcon[car.carClass]} />
-          {car.status !== "AVAILABLE" ? <GlassBadge label={d.common.busy} /> : null}
+        <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <View style={{ gap: 6 }}>
+            <GlassBadge label={d.carClass[car.carClass]} icon={classIcon[car.carClass]} />
+            <AvailBadge car={car} d={d} free={free} />
+          </View>
+          <Heart slug={car.slug} />
         </View>
       </View>
       <View style={{ padding: 14, paddingBottom: 8 }}>
@@ -50,25 +82,25 @@ export function CarouselCard({ car, d }: { car: Car; d: Dict }) {
 }
 
 /** Katalogdagi to'liq karta */
-export function CatalogCard({ car, d }: { car: Car; d: Dict }) {
-  const busy = car.status !== "AVAILABLE";
+export function CatalogCard({ car, d, free }: { car: Car; d: Dict; free?: boolean | null }) {
   const specs = [gearbox(car, d), `${car.seats} ${d.common.seats}`, car.fuel ? d.fuel[car.fuel] : null].filter(Boolean) as string[];
   return (
     <PressScale onPress={() => openCar(car.slug)} style={s.catalog} scaleTo={0.98}>
       <View style={{ height: 184, borderRadius: 12, overflow: "hidden", backgroundColor: c.lowest }}>
         <Image source={carImage(car.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
         <LinearGradient colors={["rgba(0,0,0,0.5)", "transparent", c.low]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
-        <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", gap: 6 }}>
+        {/* orqadan oltin yorug'lik */}
+        <LinearGradient colors={["transparent", "rgba(232,193,118,0.14)"]} start={{ x: 0.5, y: 0.4 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
+        <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", gap: 6, alignItems: "flex-start" }}>
           <View style={s.classBadge}>
             <Icon name={classIcon[car.carClass]} size={13} color={c.onPrimary} />
             <Text style={[t.labelSm, { fontFamily: f.display, color: c.onPrimary, textTransform: "uppercase" }]}>{d.carClass[car.carClass]}</Text>
           </View>
-          {busy || car.year ? (
-            <View style={s.darkBadge}>
-              <Text style={[t.labelSm, { color: busy ? c.error : c.onVariant }]}>{busy ? d.common.busy : `${car.year}${d.common.yearSuffix}`}</Text>
-            </View>
-          ) : null}
+          <AvailBadge car={car} d={d} free={free} />
+          <View style={{ flex: 1 }} />
+          <Heart slug={car.slug} />
         </View>
+        {car.year ? <Text style={s.year}>{car.year}</Text> : null}
       </View>
       <View style={{ marginTop: 12 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -131,6 +163,10 @@ const s = StyleSheet.create({
   tag: { ...t.labelSm, fontSize: 11, letterSpacing: 0.3, color: c.onVariant, backgroundColor: c.container, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
   catalog: { backgroundColor: c.low, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: c.hairline, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   classBadge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  heart: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(0,0,0,0.5)", borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
+  heartOn: { backgroundColor: "rgba(255,107,107,0.16)", borderColor: "rgba(255,107,107,0.45)" },
+  avail: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
+  year: { position: "absolute", bottom: 10, right: 12, fontFamily: "Montserrat_800ExtraBold_Italic", fontSize: 22, color: "rgba(255,255,255,0.18)" },
   darkBadge: { backgroundColor: "rgba(14,14,14,0.8)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   goldTag: { ...t.labelSm, color: c.primary, backgroundColor: "rgba(232,193,118,0.1)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
   spec: { ...t.bodySm, color: c.onVariant, backgroundColor: c.high, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999, overflow: "hidden" },

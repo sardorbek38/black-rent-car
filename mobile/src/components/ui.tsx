@@ -33,13 +33,16 @@ export function FadeIn({ children, delay = 0, style, distance = 14 }: { children
 }
 
 /** Bosilganda biroz kichrayadigan karta/tugma (bahor effekti) */
-export function PressScale({ children, onPress, style, scaleTo = 0.97, haptic = true, accessibilityLabel }: {
+export function PressScale({ children, onPress, style, scaleTo = 0.97, haptic = true, accessibilityLabel, flex }: {
   children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; scaleTo?: number; haptic?: boolean; accessibilityLabel?: string;
+  /** qatorda teng bo'lib cho'zilsin */
+  flex?: boolean;
 }) {
   const v = useRef(new Animated.Value(1)).current;
   const to = (x: number) => Animated.spring(v, { toValue: x, useNativeDriver: Platform.OS !== "web", speed: 40, bounciness: 6 }).start();
   return (
     <Pressable
+      style={flex ? { flex: 1 } : undefined}
       accessibilityLabel={accessibilityLabel}
       onPressIn={() => to(scaleTo)}
       onPressOut={() => to(1)}
