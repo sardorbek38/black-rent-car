@@ -64,7 +64,8 @@ const uz = {
     },
   },
   form: {
-    title: "Bron jarayoni", name: "Ism va familiya", namePh: "Ism va familiyangizni kiriting",
+    title: "Bron jarayoni", stepYou: "Shaxsiy ma'lumot", stepWhen: "Sana va vaqt", stepWhere: "Olish va qaytarish", stepExtra: "Qo'shimcha", fromProfile: "Profildan",
+    name: "Ism va familiya", namePh: "Ism va familiyangizni kiriting",
     phone: "Telefon raqam", start: "Olish sanasi", end: "Qaytarish sanasi", pickTitle: "Sana va vaqtni tanlang", done: "Tayyor", busyDay: "Band", partDay: "Qisman", busyNote: "Kulrang kunlar va soatlar band",
     pickup: "Olish joyi", office: "Ofisdan olaman", delivery: "Manzilga yetkazish",
     address: "Yetkazish manzili", addressPh: "Yetkazib berish manzilini kiriting",
@@ -203,7 +204,8 @@ const ru: Dict = {
   },
   pick: { title: "Бронирование", sub: "Сначала выберите автомобиль" },
   form: {
-    title: "Бронирование", name: "Имя и фамилия", namePh: "Введите имя и фамилию",
+    title: "Бронирование", stepYou: "Ваши данные", stepWhen: "Дата и время", stepWhere: "Получение и возврат", stepExtra: "Дополнительно", fromProfile: "Из профиля",
+    name: "Имя и фамилия", namePh: "Введите имя и фамилию",
     phone: "Номер телефона", start: "Дата получения", end: "Дата возврата", pickTitle: "Выберите дату и время", done: "Готово", busyDay: "Занято", partDay: "Частично", busyNote: "Серые дни и часы заняты",
     pickup: "Место получения", office: "Заберу из офиса", delivery: "Доставка по адресу",
     address: "Адрес доставки", addressPh: "Введите адрес доставки",

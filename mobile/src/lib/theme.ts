@@ -23,6 +23,9 @@ export const c = {
   glassBorder: "rgba(255,255,255,0.18)",
   goldTint: "rgba(201,164,92,0.15)",
   goldBorder: "rgba(201,164,92,0.3)",
+  // Kartalar atrofidagi juda nozik chiziq: premium "shisha" ko'rinish
+  hairline: "rgba(255,255,255,0.06)",
+  goldHairline: "rgba(232,193,118,0.18)",
 };
 
 export const f = {

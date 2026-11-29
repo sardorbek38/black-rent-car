@@ -8,7 +8,8 @@ import { DateSheet } from "../../components/DateSheet";
 import { DocsPicker, emptyDocs } from "../../components/DocsPicker";
 import { BackHeader } from "../../components/Header";
 import { MapSheet, type Point } from "../../components/MapSheet";
-import { GoldButton, Icon, type IconName } from "../../components/ui";
+import { FadeIn, GoldButton, Icon, SectionTitle, tap, type IconName } from "../../components/ui";
+import { MONTH, WEEK } from "../../components/DatePick";
 import { createBooking, fetchBusy, fetchCar, type BookingError } from "../../lib/api";
 import { getPushToken } from "../../lib/push";
 import { rangeBlocked, startBlocked, type BusyRange } from "../../lib/busy";
@@ -19,11 +20,20 @@ import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const fmt = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:00`;
 
 function defaultStart() {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 10, 0);
+}
+
+/** Bron formasining raqamlangan bo'limi */
+function Section({ step, title, right, children, delay = 0 }: { step: number; title: string; right?: ReactNode; children: ReactNode; delay?: number }) {
+  return (
+    <FadeIn delay={delay} style={s.section}>
+      <SectionTitle step={step} title={title} right={right} />
+      {children}
+    </FadeIn>
+  );
 }
 
 function Field({ label, extra, children, error }: { label: string; extra?: string; children: ReactNode; error?: string | null }) {
@@ -121,6 +131,7 @@ export default function Book() {
         if (res.error === "busy") loadBusy();
         return setError(res.error);
       }
+      tap("success");
       // Profil va "Mening bronlarim" faqat shu telefonda saqlanadi
       saveProfile({ name, phone: digits });
       if (res.key)
@@ -174,6 +185,7 @@ export default function Book() {
             </View>
           </View>
 
+          <Section step={1} title={d.form.stepYou} right={profile.name && name === profile.name ? <Text style={s.fromProfile}>{d.form.fromProfile}</Text> : undefined}>
           <Field label={d.form.name} error={errText("name")}>
             <View style={[s.input, error === "name" && s.inputErr]}>
               <Icon name="person" size={20} color={c.outline} />
@@ -197,22 +209,34 @@ export default function Book() {
               />
             </View>
           </Field>
+          </Section>
 
+          <Section step={2} title={d.form.stepWhen} delay={60}>
           <View style={{ flexDirection: "row", gap: 10 }}>
             {([["start", d.form.start, "calendar-month", start], ["end", d.form.end, "event-available", end]] as const).map(([k, label, icon, v]) => (
               <View key={k} style={{ flex: 1 }}>
                 <Field label={label}>
-                  <Pressable onPress={() => setSheet(k)} style={[s.input, s.dateInput, ((k === "end" && (error === "dates" || conflict)) || (k === "start" && error === "past")) && s.inputErr]}>
-                    <Icon name={icon} size={18} color={c.outline} />
-                    <Text style={[t.bodySm, { color: c.onSurface, flex: 1 }]} numberOfLines={1}>{fmt(v)}</Text>
+                  <Pressable onPress={() => setSheet(k)} style={({ pressed }) => [s.input, s.dateInput, pressed && { backgroundColor: c.high }, ((k === "end" && (error === "dates" || conflict)) || (k === "start" && error === "past")) && s.inputErr]}>
+                    <Icon name={icon} size={20} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontFamily: f.display, fontSize: 16, color: c.onSurface }} numberOfLines={1}>{v.getDate()} {MONTH[locale][v.getMonth()]}</Text>
+                      <Text style={[t.labelMd, { color: c.primary }]} numberOfLines={1}>{pad(v.getHours())}:00 <Text style={{ color: c.outline }}>· {WEEK[locale][v.getDay()]}</Text></Text>
+                    </View>
                   </Pressable>
                 </Field>
               </View>
             ))}
           </View>
+          <View style={s.daysPill}>
+            <Icon name="schedule" size={15} />
+            <Text style={[t.labelMd, { color: c.primary }]}>{days} {d.form.dayUnit}</Text>
+          </View>
           {errText("dates") || errText("past") || conflict || error === "busy" ? (
-            <Text style={[s.err, { marginTop: -10 }]}>{errText("dates") ?? errText("past") ?? d.form.errors.busy}</Text>
+            <Text style={[s.err, { marginTop: -4 }]}>{errText("dates") ?? errText("past") ?? d.form.errors.busy}</Text>
           ) : null}
+          </Section>
+
+          <Section step={3} title={d.form.stepWhere} delay={120}>
 
           <Field label={d.form.pickup}>
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -268,8 +292,13 @@ export default function Book() {
             </Field>
           )}
 
-          <DocsPicker value={docs} onChange={setDocs} d={d} />
+          </Section>
 
+          <Section step={4} title={d.form.docsTitle} right={<Text style={[t.labelSm, { color: c.outline }]}>{d.form.optional}</Text>} delay={180}>
+            <DocsPicker value={docs} onChange={setDocs} d={d} bare />
+          </Section>
+
+          <Section step={5} title={d.form.stepExtra} delay={240}>
           <Field label={d.form.comment} extra={d.form.optional}>
             <TextInput
               value={comment}
@@ -281,6 +310,7 @@ export default function Book() {
               style={[s.input, s.text, { minHeight: 76, textAlignVertical: "top", paddingTop: 12, paddingHorizontal: 16 }]}
             />
           </Field>
+          </Section>
 
           {/* Hisob-kitob */}
           <View style={s.summary}>
@@ -361,19 +391,22 @@ export default function Book() {
 }
 
 const s = StyleSheet.create({
-  carCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 12, padding: 14 },
+  carCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: c.goldHairline },
+  section: { backgroundColor: c.low, borderRadius: 18, padding: 14, gap: 14, borderWidth: 1, borderColor: c.hairline },
+  daysPill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: c.goldTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  fromProfile: { ...t.labelSm, color: c.green, backgroundColor: "rgba(52,211,153,0.12)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
   thumb: { width: 96, height: 80, borderRadius: 8, backgroundColor: c.lowest },
   classTag: { ...t.labelSm, color: c.secondary, textTransform: "uppercase", backgroundColor: c.highest, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", letterSpacing: 0.9 },
-  input: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.low, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, borderWidth: 1, borderColor: "transparent" },
-  dateInput: { paddingHorizontal: 12, minHeight: 46, gap: 8 },
+  input: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.container, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, borderWidth: 1, borderColor: "transparent" },
+  dateInput: { paddingHorizontal: 12, minHeight: 58, gap: 10 },
   inputErr: { borderColor: c.error },
   text: { flex: 1, fontFamily: f.body, fontSize: 15, color: c.onSurface, paddingVertical: 12, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
   err: { fontFamily: f.body, fontSize: 12.5, color: c.error },
-  choice: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.low },
-  choiceActive: { backgroundColor: c.high },
-  summary: { backgroundColor: c.lowest, borderRadius: 12, padding: 14, gap: 10 },
+  choice: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.container, borderWidth: 1, borderColor: "transparent" },
+  choiceActive: { backgroundColor: c.goldTint, borderColor: c.goldBorder },
+  summary: { backgroundColor: c.lowest, borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: c.goldHairline },
   sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.low },
+  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.container, borderWidth: 1, borderColor: c.goldHairline },
   alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 12, backgroundColor: "rgba(255,180,171,0.08)", padding: 12 },
 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { BrandHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { DarkButton, GoldButton, Icon, IconCircle, type IconName } from "../../components/ui";
+import { DarkButton, FadeIn, GoldButton, Icon, IconCircle, type IconName } from "../../components/ui";
 import type { BookingStatus } from "../../lib/api";
 import { formatDateTime, formatPhoneLocal, formatSum } from "../../lib/format";
 import { carImage } from "../../lib/images";
@@ -189,7 +189,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
-        {[...active, ...past].map((b) => <BookingCard key={b.code} b={b} d={d} />)}
+        {[...active, ...past].map((b, i) => <FadeIn key={b.code} delay={i * 60}><BookingCard b={b} d={d} /></FadeIn>)}
 
         {/* Yordam */}
         <View style={s.card}>
@@ -220,7 +220,7 @@ export default function ProfileScreen() {
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: c.low, borderRadius: 16, padding: 16, gap: 12 },
+  card: { backgroundColor: c.low, borderRadius: 18, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.goldTint, borderWidth: 1, borderColor: c.goldBorder, alignItems: "center", justifyContent: "center" },
   avatarText: { fontFamily: f.display, fontSize: 20, color: c.primary },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.high, alignItems: "center", justifyContent: "center" },
@@ -230,7 +230,7 @@ const s = StyleSheet.create({
   err: { fontFamily: f.body, fontSize: 12.5, color: c.error, marginTop: -6 },
   refresh: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, backgroundColor: c.low },
   warn: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: c.low, borderWidth: 1, borderColor: c.goldBorder, padding: 12 },
-  booking: { backgroundColor: c.low, borderRadius: 16, padding: 14, gap: 10 },
+  booking: { backgroundColor: c.low, borderRadius: 18, padding: 14, gap: 10, borderWidth: 1, borderColor: c.hairline },
   thumb: { width: 84, height: 64, borderRadius: 10, backgroundColor: c.lowest },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8 },

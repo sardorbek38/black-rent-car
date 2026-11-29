@@ -20,7 +20,8 @@ async function shrink(a: ImagePicker.ImagePickerAsset) {
   return r.uri;
 }
 
-export function DocsPicker({ value, onChange, d }: { value: DocsState; onChange: (fn: (p: DocsState) => DocsState) => void; d: Dict }) {
+/** bare: sarlavhasiz (bron formasida bo'lim sarlavhasi bor) */
+export function DocsPicker({ value, onChange, d, bare }: { value: DocsState; onChange: (fn: (p: DocsState) => DocsState) => void; d: Dict; bare?: boolean }) {
   const fd = d.form;
 
   async function take(kind: DocKind, from: "camera" | "gallery") {
@@ -51,9 +52,9 @@ export function DocsPicker({ value, onChange, d }: { value: DocsState; onChange:
 
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Text style={s.label}>{fd.docsTitle}</Text>
-        <Text style={[t.labelSm, { color: c.outline }]}>{fd.optional}</Text>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", display: bare ? "none" : "flex" }}>
+        {bare ? null : <Text style={s.label}>{fd.docsTitle}</Text>}
+        {bare ? null : <Text style={[t.labelSm, { color: c.outline }]}>{fd.optional}</Text>}
       </View>
       <Text style={t.bodySm}>{fd.docsHint}</Text>
       <View style={{ flexDirection: "row", gap: 10 }}>
@@ -95,7 +96,7 @@ export function DocsPicker({ value, onChange, d }: { value: DocsState; onChange:
 
 const s = StyleSheet.create({
   label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", letterSpacing: 0.9 },
-  box: { height: 118, borderRadius: 12, overflow: "hidden", backgroundColor: c.low, borderWidth: 1, borderStyle: "dashed", borderColor: c.high, alignItems: "center", justifyContent: "center" },
+  box: { height: 118, borderRadius: 12, overflow: "hidden", backgroundColor: c.container, borderWidth: 1, borderStyle: "dashed", borderColor: c.high, alignItems: "center", justifyContent: "center" },
   badge: { alignItems: "center", gap: 3, backgroundColor: "rgba(10,10,10,0.7)", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   err: { fontFamily: f.body, fontSize: 12, color: c.error },
 });

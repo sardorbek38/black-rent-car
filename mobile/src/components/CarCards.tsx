@@ -7,7 +7,7 @@ import type { Dict } from "../lib/i18n";
 import { carImage } from "../lib/images";
 import { c, f, t } from "../lib/theme";
 import type { Car, CarClass } from "../lib/types";
-import { GlassBadge, GoldButton, Icon, type IconName } from "./ui";
+import { GlassBadge, GoldButton, Icon, PressScale, type IconName } from "./ui";
 
 export const classIcon: Record<CarClass, IconName> = { PREMIUM: "star", BUSINESS: "work", COMFORT: "event-seat", ECONOM: "eco" };
 
@@ -23,12 +23,13 @@ const bookCar = (slug: string) => router.push(`/book/${slug}`);
 /** Bosh sahifadagi gorizontal karusel kartasi (280px) */
 export function CarouselCard({ car, d }: { car: Car; d: Dict }) {
   return (
-    <Pressable onPress={() => openCar(car.slug)} style={s.carousel}>
-      <View style={{ height: 160, backgroundColor: c.lowest }}>
-        <Image source={carImage(car.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-        <LinearGradient colors={["transparent", "transparent", c.low]} style={StyleSheet.absoluteFill} />
-        <View style={{ position: "absolute", top: 10, left: 10 }}>
-          <GlassBadge label={d.carClass[car.carClass]} />
+    <PressScale onPress={() => openCar(car.slug)} style={s.carousel}>
+      <View style={{ height: 168, backgroundColor: c.lowest }}>
+        <Image source={carImage(car.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
+        <LinearGradient colors={["rgba(0,0,0,0.35)", "transparent", c.low]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+        <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", justifyContent: "space-between" }}>
+          <GlassBadge label={d.carClass[car.carClass]} icon={classIcon[car.carClass]} />
+          {car.status !== "AVAILABLE" ? <GlassBadge label={d.common.busy} /> : null}
         </View>
       </View>
       <View style={{ padding: 14, paddingBottom: 8 }}>
@@ -41,10 +42,10 @@ export function CarouselCard({ car, d }: { car: Car; d: Dict }) {
         </View>
       </View>
       <View style={{ padding: 14, paddingTop: 0, marginTop: 8, gap: 10 }}>
-        <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 17, color: c.primary }]} numberOfLines={1}>{priceText(car.pricePerDay, d)}</Text>
-        <GoldButton label={d.common.book} icon="calendar-month" height={40} onPress={() => bookCar(car.slug)} textStyle={{ fontSize: 12 }} />
+        <PriceLine value={car.pricePerDay} d={d} size={18} />
+        <GoldButton label={d.common.book} icon="calendar-month" height={42} onPress={() => bookCar(car.slug)} textStyle={{ fontSize: 12, letterSpacing: 0.6 }} />
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -53,9 +54,9 @@ export function CatalogCard({ car, d }: { car: Car; d: Dict }) {
   const busy = car.status !== "AVAILABLE";
   const specs = [gearbox(car, d), `${car.seats} ${d.common.seats}`, car.fuel ? d.fuel[car.fuel] : null].filter(Boolean) as string[];
   return (
-    <Pressable onPress={() => openCar(car.slug)} style={s.catalog}>
-      <View style={{ height: 176, borderRadius: 12, overflow: "hidden", backgroundColor: c.lowest }}>
-        <Image source={carImage(car.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+    <PressScale onPress={() => openCar(car.slug)} style={s.catalog} scaleTo={0.98}>
+      <View style={{ height: 184, borderRadius: 12, overflow: "hidden", backgroundColor: c.lowest }}>
+        <Image source={carImage(car.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} />
         <LinearGradient colors={["rgba(0,0,0,0.5)", "transparent", c.low]} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
         <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", gap: 6 }}>
           <View style={s.classBadge}>
@@ -85,7 +86,7 @@ export function CatalogCard({ car, d }: { car: Car; d: Dict }) {
         <View style={s.priceRow}>
           <View style={{ flex: 1, minWidth: 0, paddingRight: 6 }}>
             <Text style={[t.labelSm, { color: c.outline, textTransform: "uppercase" }]}>{d.cars.daily}</Text>
-            <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 16, color: c.primary, letterSpacing: -0.2 }]} numberOfLines={1}>{priceText(car.pricePerDay, d)}</Text>
+            <PriceLine value={car.pricePerDay} d={d} size={17} />
           </View>
           <Pressable onPress={() => bookCar(car.slug)} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}>
             <LinearGradient colors={[c.primaryContainer, c.primary, c.primaryFixed]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={s.smallBtn}>
@@ -95,35 +96,47 @@ export function CatalogCard({ car, d }: { car: Car; d: Dict }) {
           </Pressable>
         </View>
       </View>
-    </Pressable>
+    </PressScale>
+  );
+}
+
+/** Narx: katta raqam + kichik "so'm/kun" (uzun narx ham bir qatorga sig'adi) */
+export function PriceLine({ value, d, size = 17, color = c.primary }: { value: number | null; d: Dict; size?: number; color?: string }) {
+  if (!value) return <Text style={[t.labelLg, { color }]} numberOfLines={1}>{d.common.priceOnRequest}</Text>;
+  return (
+    <Text numberOfLines={1}>
+      <Text style={{ fontFamily: f.display, fontSize: size, color, letterSpacing: -0.3 }}>{formatSum(value)}</Text>
+      <Text style={{ fontFamily: f.bodyMed, fontSize: Math.round(size * 0.62), color: c.onVariant }}> {d.common.perDay}</Text>
+    </Text>
   );
 }
 
 /** Bron bo'limidagi ixcham qator */
 export function PickRow({ car, d }: { car: Car; d: Dict }) {
   return (
-    <Pressable onPress={() => bookCar(car.slug)} style={({ pressed }) => [s.pick, pressed && { backgroundColor: c.container }]}>
-      <Image source={carImage(car.images[0])} style={{ width: 96, height: 64, borderRadius: 8, backgroundColor: c.lowest }} contentFit="cover" />
+    <PressScale onPress={() => bookCar(car.slug)} style={s.pick} scaleTo={0.98}>
+      <Image source={carImage(car.images[0])} style={{ width: 96, height: 64, borderRadius: 10, backgroundColor: c.lowest }} contentFit="cover" transition={250} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 16, lineHeight: 20 }]} numberOfLines={1}>{car.brand} {car.model}</Text>
         <Text style={[t.labelSm, { color: c.secondary, textTransform: "uppercase", marginTop: 2 }]}>{d.carClass[car.carClass]} • {d.bodyType[car.bodyType]}</Text>
-        <Text style={[t.labelLg, { color: c.primary, marginTop: 4 }]} numberOfLines={1}>{priceText(car.pricePerDay, d)}</Text>
+        <View style={{ marginTop: 4 }}><PriceLine value={car.pricePerDay} d={d} size={15} /></View>
       </View>
-      <Icon name="chevron-right" size={22} color={c.outline} />
-    </Pressable>
+      <View style={s.chev}><Icon name="arrow-forward" size={18} /></View>
+    </PressScale>
   );
 }
 
 const s = StyleSheet.create({
-  carousel: { width: 280, backgroundColor: c.low, borderRadius: 16, overflow: "hidden" },
+  carousel: { width: 280, backgroundColor: c.low, borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: c.hairline },
   tag: { ...t.labelSm, fontSize: 11, letterSpacing: 0.3, color: c.onVariant, backgroundColor: c.container, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
-  catalog: { backgroundColor: c.low, borderRadius: 16, padding: 14, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  catalog: { backgroundColor: c.low, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: c.hairline, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   classBadge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   darkBadge: { backgroundColor: "rgba(14,14,14,0.8)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   goldTag: { ...t.labelSm, color: c.primary, backgroundColor: "rgba(232,193,118,0.1)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
   spec: { ...t.bodySm, color: c.onVariant, backgroundColor: c.high, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999, overflow: "hidden" },
   priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 16, backgroundColor: "rgba(14,14,14,0.4)", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
   smallBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  pick: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 12, padding: 12 },
+  pick: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: c.hairline },
+  chev: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
 });
 

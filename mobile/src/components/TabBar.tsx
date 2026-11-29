@@ -2,7 +2,7 @@ import type { BottomTabBarProps } from "expo-router/tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { c, t } from "../lib/theme";
-import { Icon, type IconName } from "./ui";
+import { Icon, tap, type IconName } from "./ui";
 
 const ICONS: Record<string, IconName> = { index: "home", cars: "directions-car", book: "calendar-month", profile: "person", contacts: "call" };
 
@@ -22,7 +22,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
               accessibilityState={{ selected: focused }}
               onPress={() => {
                 const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                if (!focused && !e.defaultPrevented) navigateToTab(route.key);
+                if (!focused && !e.defaultPrevented) { tap(); navigateToTab(route.key); }
               }}
               style={[s.item, focused && s.active]}
             >
