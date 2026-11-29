@@ -46,6 +46,7 @@ export default async function BookingDone({ params }: { params: Promise<{ locale
         <dl className="mt-5 space-y-3 text-sm">
           <div className="flex justify-between gap-4"><dt className="flex items-center gap-2 text-muted"><Icon name="calendar_month" className="!text-[18px]" />{t.done.period}</dt><dd className="text-right">{fmt(b.startAt)} — {fmt(b.endAt)} ({b.days} {t.form.dayUnit})</dd></div>
           <div className="flex justify-between gap-4"><dt className="flex items-center gap-2 text-muted"><Icon name="location_on" className="!text-[18px]" />{t.done.place}</dt><dd className="text-right">{b.pickupType === "DELIVERY" ? b.address : t.form.office}</dd></div>
+          {b.returnType && <div className="flex justify-between gap-4"><dt className="flex items-center gap-2 text-muted"><Icon name="keyboard_return" className="!text-[18px]" />{t.form.returnPlace}</dt><dd className="text-right">{b.returnType === "DELIVERY" ? b.retAddress : t.form.returnOffice}</dd></div>}
           <div className="flex justify-between gap-4"><dt className="flex items-center gap-2 text-muted"><Icon name="person" className="!text-[18px]" />{t.done.client}</dt><dd className="text-right">{b.name} ({prettyPhone(b.phone)})</dd></div>
         </dl>
         <div className="mt-5 flex items-baseline justify-between border-t border-line pt-4">

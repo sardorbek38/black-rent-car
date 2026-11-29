@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "909122515991",
+    "project_id": "black-rent-car",
+    "storage_bucket": "black-rent-car.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:909122515991:android:106dec532508414ed95852",
+        "android_client_info": {
+          "package_name": "uz.blackrentcar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBt59_0p6f4XVy-g3j7CWOuuCNZAM02vj0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -32,6 +32,12 @@ npm run dev               # http://localhost:3000
 2. Loyihada **Storage → Create Database → Neon** ni tanlang va loyihaga ulang. `DATABASE_URL` avtomatik qo'shiladi.
 3. **Settings → Environment Variables** ga qo'shing: `ADMIN_PASSWORD`, `ADMIN_SECRET` (30+ belgili tasodifiy satr),
    `NEXT_PUBLIC_SITE_URL` (masalan `https://black-rent-car.vercel.app`).
+   Admin'dan mashina rasmini yuklash uchun **Storage → Create → Blob** (Public, Frankfurt), "Add a read-write token"
+   belgisini qo'yib loyihaga ulang: `BLOB_READ_WRITE_TOKEN` avtomatik qo'shiladi.
+   Mijozlar bron paytida yuklaydigan prava/pasport suratlari ham shu store'ga taxmin qilib bo'lmaydigan yo'l bilan
+   yoziladi; havola hech kimga berilmaydi, admin suratni faqat kirgan holda `/api/admin/documents/<id>` orqali ko'radi.
+   Yanada qattiqroq himoya uchun alohida **Private** Blob store yarating va uning tokenini
+   `DOCS_BLOB_READ_WRITE_TOKEN` nomi bilan qo'shing: shunda suratni havola bilan ham ochib bo'lmaydi.
 4. **Deployments → Redeploy**. Build paytida `vercel-build` jadvallarni yaratadi va 8 ta mashinani qo'shadi
    (mavjud ma'lumotlar o'zgarmaydi).
 5. Keyingi har bir `main` ga push avtomatik deploy bo'ladi.

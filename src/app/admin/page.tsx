@@ -4,7 +4,9 @@ import { prisma } from "@/lib/db";
 import { formatSum, prettyPhone } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { AdminShell } from "./AdminShell";
-import { updateBooking } from "./actions";
+import { deleteBookingDocuments, updateBooking } from "./actions";
+import { yandexLink } from "@/lib/geo";
+import { DeleteDocsButton, SubmitButton } from "./ui";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,34 @@ const QUICK: Record<BookingStatus, { to: BookingStatus; label: string; icon: str
   DONE: [],
   CANCELLED: [],
 };
+function MapLink({ lat, lng }: { lat: number | null; lng: number | null }) {
+  if (lat == null || lng == null) return null;
+  return <a href={yandexLink(lat, lng)} target="_blank" rel="noreferrer" className="whitespace-nowrap text-xs font-bold text-gold">📍 xaritada</a>;
+}
+
+// Mijoz yuklagan prava/pasport suratlari. Rasm faqat admin cookie bilan ochiladigan manzildan keladi.
+function Documents({ bookingId, docs, back }: { bookingId: string; docs: { id: string; kind: "LICENSE" | "PASSPORT" }[]; back: string }) {
+  if (!docs.length) return <p className="mt-3 flex items-center gap-1.5 text-xs text-dim"><Icon name="id_card" className="!text-[16px]" />Hujjat yuklanmagan</p>;
+  return (
+    <div className="mt-3 rounded-lg border border-line p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-dim"><Icon name="lock" className="!text-[14px]" />Hujjatlar (faqat admin ko&apos;radi)</p>
+        <DeleteDocsButton action={deleteBookingDocuments} id={bookingId} back={back} />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {docs.map((d) => (
+          <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="group block w-36">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/admin/documents/${d.id}`} alt={DOC_LABEL[d.kind]} loading="lazy" className="h-24 w-36 rounded-md border border-line bg-raised object-cover group-hover:border-gold" />
+            <span className="mt-1 flex items-center gap-1 text-xs text-muted group-hover:text-gold">{DOC_LABEL[d.kind]}<Icon name="open_in_new" className="!text-[12px]" /></span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+const DOC_LABEL = { LICENSE: "Haydovchilik guvohnomasi", PASSPORT: "Pasport" } as const;
+
 const fmt = (d: Date) => new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
 
 export default async function AdminBookings({ searchParams }: { searchParams: Promise<{ status?: string; clash?: string }> }) {
@@ -30,7 +60,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
   const monthAgo = new Date(Date.now() - 30 * 86_400_000);
 
   const [bookings, counts, today, month, active] = await Promise.all([
-    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: true }, orderBy: { createdAt: "desc" }, take: 100 }),
+    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: { select: { brand: true, model: true } }, documents: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } } }, orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.booking.groupBy({ by: ["status"], _count: true }),
     prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
     prisma.booking.count({ where: { createdAt: { gte: monthAgo } } }),
@@ -101,9 +131,14 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Mashina</p><p className="font-semibold">{b.car.brand} {b.car.model}</p></div>
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Muddat</p><p>{fmt(b.startAt)} → {fmt(b.endAt)} <span className="text-muted">({b.days} kun)</span></p></div>
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Mijoz</p><p>{b.name}</p><a href={`tel:${b.phone}`} className="font-semibold text-gold">{prettyPhone(b.phone)}</a></div>
-              <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Joy</p><p>{b.pickupType === "DELIVERY" ? `Yetkazish: ${b.address}` : "Ofisdan"}</p></div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-dim">Joy</p>
+                <p>{b.pickupType === "DELIVERY" ? `Yetkazish: ${b.address}` : "Ofisdan"} <MapLink lat={b.lat} lng={b.lng} /></p>
+                {b.returnType && <p className="mt-1 text-muted">↩ {b.returnType === "DELIVERY" ? `Qaytarish: ${b.retAddress}` : "Ofisga qaytaradi"} <MapLink lat={b.retLat} lng={b.retLng} /></p>}
+              </div>
             </div>
             {b.comment && <p className="mt-3 rounded-lg bg-raised p-3 text-sm text-muted">💬 {b.comment}</p>}
+            <Documents bookingId={b.id} docs={b.documents} back={back} />
             {QUICK[b.status].length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 {QUICK[b.status].map((q) => (
@@ -111,9 +146,9 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                     <input type="hidden" name="id" value={b.id} />
                     <input type="hidden" name="status" value={q.to} />
                     <input type="hidden" name="back" value={back} />
-                    <button className={q.danger ? "btn-ghost !border-danger/40 !px-4 !py-2 !text-xs !text-danger" : "btn-gold !px-4 !py-2 !text-xs"}>
+                    <SubmitButton className={q.danger ? "btn-ghost !border-danger/40 !px-4 !py-2 !text-xs !text-danger" : "btn-gold !px-4 !py-2 !text-xs"}>
                       <Icon name={q.icon} className="!text-[16px]" />{q.label}
-                    </button>
+                    </SubmitButton>
                   </form>
                 ))}
               </div>
@@ -125,7 +160,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                 {(Object.keys(LABEL) as BookingStatus[]).map((s) => <option key={s} value={s}>{LABEL[s]}</option>)}
               </select>
               <input name="adminNote" defaultValue={b.adminNote ?? ""} placeholder="Admin izohi" className="field !w-auto min-w-0 flex-1 !py-2 text-sm" />
-              <button className="btn-gold !px-5 !py-2 !text-xs">Saqlash</button>
+              <SubmitButton className="btn-gold !px-5 !py-2 !text-xs" pendingText="Saqlanmoqda...">Saqlash</SubmitButton>
             </form>
           </div>
         ))}

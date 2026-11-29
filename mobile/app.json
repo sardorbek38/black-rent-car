@@ -4,7 +4,7 @@
     "slug": "black-rent-car",
     "owner": "black_rentcar",
     "scheme": "blackrentcar",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -40,6 +40,22 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#0A0A0A"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0A0A0A",
+          "defaultChannel": "bookings"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bron uchun prava va pasport suratini tanlash",
+          "cameraPermission": "Bron uchun prava va pasport suratini olish",
+          "microphonePermission": false
         }
       ]
     ],

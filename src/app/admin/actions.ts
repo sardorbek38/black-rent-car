@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import type { BookingStatus, CarClass, BodyType, Fuel, CarStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { findConflict, lockCar } from "@/lib/availability";
+import { sendStatusPush } from "@/lib/push";
+import { removeDocument } from "@/lib/documents";
 import { checkAdminPassword, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
 
@@ -46,9 +48,10 @@ export async function updateBooking(fd: FormData) {
   const back = String(fd.get("back") ?? "");
   const backUrl = back.startsWith("/admin") ? back : "/admin";
 
+  let changed = false;
   // Tasdiqlash/ijaraga berishda shu mashinaning boshqa tasdiqlangan broniga to'qnashmasligini tekshiramiz
   const clash = await prisma.$transaction(async (tx) => {
-    const b = await tx.booking.findUnique({ where: { id }, select: { carId: true, startAt: true, endAt: true } });
+    const b = await tx.booking.findUnique({ where: { id }, select: { carId: true, startAt: true, endAt: true, status: true } });
     if (!b) return null;
     if (status === "CONFIRMED" || status === "ACTIVE") {
       await lockCar(tx, b.carId);
@@ -56,8 +59,11 @@ export async function updateBooking(fd: FormData) {
       if (other) return other.code;
     }
     await tx.booking.update({ where: { id }, data: { ...(status && { status }), ...(adminNote !== undefined && { adminNote }) } });
+    if (status && status !== b.status) changed = true;
     return null;
   });
+  // Status o'zgargan bo'lsa, ilovadan bron qilgan mijozga push yuboramiz (xato bo'lsa jim o'tadi)
+  if (changed) await sendStatusPush(id);
   revalidatePath("/admin");
   const url = new URL(backUrl, "http://x");
   url.searchParams.delete("clash");
@@ -102,9 +108,20 @@ export async function saveCar(fd: FormData) {
     await prisma.car.update({ where: { id }, data });
   } else {
     const base = `${data.brand}-${data.model}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    let slug = base;
-    for (let i = 2; await prisma.car.findUnique({ where: { slug } }); i++) slug = `${base}-${i}`;
-    await prisma.car.create({ data: { ...data, slug } });
+    // newId forma ochilganda bir marta yaratiladi. Tugma ikki marta bosilsa ham
+    // ikkinchi so'rov shu id bilan keladi va yangi mashina yaratilmaydi.
+    const raw = String(fd.get("newId") ?? "");
+    const newId = /^[a-z0-9-]{20,40}$/.test(raw) ? raw : undefined;
+    if (newId && (await prisma.car.findUnique({ where: { id: newId }, select: { id: true } }))) redirect("/admin/cars");
+    let slug = base || "car";
+    for (let i = 2; await prisma.car.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${base || "car"}-${i}`;
+    try {
+      await prisma.car.create({ data: { ...data, slug, ...(newId && { id: newId }) } });
+    } catch (e) {
+      // bir vaqtda kelgan ikkinchi so'rov: mashina allaqachon yaratilgan
+      const dup = (e as { code?: string }).code === "P2002" && newId && (await prisma.car.findUnique({ where: { id: newId }, select: { id: true } }));
+      if (!dup) throw e;
+    }
   }
   revalidatePath("/", "layout");
   redirect("/admin/cars");
@@ -122,4 +139,37 @@ export async function deleteCar(fd: FormData) {
   }
   revalidatePath("/", "layout");
   redirect("/admin/cars");
+}
+
+const REVIEW_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+
+// Sharhni tasdiqlash / rad etish / o'chirish
+export async function moderateReview(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const op = String(fd.get("op"));
+  const back = String(fd.get("back") ?? "");
+  const review = await prisma.review.findUnique({ where: { id }, include: { car: { select: { slug: true } } } });
+  if (review) {
+    if (op === "delete") await prisma.review.delete({ where: { id } });
+    else {
+      const status = REVIEW_STATUSES.find((s) => s === op);
+      if (status) await prisma.review.update({ where: { id }, data: { status } });
+    }
+    // Mashina sahifasi keshlanadi: yangilangan sharhlar darhol ko'rinsin
+    for (const l of ["uz", "ru"]) revalidatePath(`/${l}/cars/${review.car.slug}`);
+  }
+  revalidatePath("/admin/reviews");
+  redirect(back.startsWith("/admin/reviews") ? back : "/admin/reviews");
+}
+
+// Mijoz hujjatlari suratini Blob'dan va bazadan o'chiradi (ijara tugagach kerak bo'lmasa)
+export async function deleteBookingDocuments(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const back = String(fd.get("back") ?? "");
+  const docs = await prisma.bookingDocument.findMany({ where: { bookingId: id } });
+  for (const d of docs) await removeDocument(d);
+  revalidatePath("/admin");
+  redirect(back.startsWith("/admin") ? back : "/admin");
 }

@@ -1,13 +1,16 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { priceText } from "../../components/CarCards";
 import { DateSheet } from "../../components/DateSheet";
+import { DocsPicker, emptyDocs } from "../../components/DocsPicker";
 import { BackHeader } from "../../components/Header";
+import { MapSheet, type Point } from "../../components/MapSheet";
 import { GoldButton, Icon, type IconName } from "../../components/ui";
 import { createBooking, fetchBusy, fetchCar, type BookingError } from "../../lib/api";
+import { getPushToken } from "../../lib/push";
 import { rangeBlocked, startBlocked, type BusyRange } from "../../lib/busy";
 import { formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
 import { carImage } from "../../lib/images";
@@ -48,7 +51,14 @@ export default function Book() {
   const [sheet, setSheet] = useState<"start" | "end" | null>(null);
   const [pickup, setPickup] = useState<"OFFICE" | "DELIVERY">("DELIVERY");
   const [address, setAddress] = useState("");
+  const [point, setPoint] = useState<Point | null>(null);
+  const [ret, setRet] = useState<"OFFICE" | "DELIVERY">("OFFICE");
+  const [retSame, setRetSame] = useState(true);
+  const [retAddress, setRetAddress] = useState("");
+  const [retPoint, setRetPoint] = useState<Point | null>(null);
+  const [mapFor, setMapFor] = useState<"pickup" | "return" | null>(null);
   const [comment, setComment] = useState("");
+  const [docs, setDocs] = useState(emptyDocs);
   const [error, setError] = useState<BookingError | null>(null);
   const [sending, setSending] = useState(false);
   const today = useMemo(() => new Date(), []);
@@ -74,6 +84,7 @@ export default function Book() {
     if (error === "busy") setError(null);
   };
 
+  const sameReturn = pickup === "DELIVERY" && retSame;
   const submit = async () => {
     // Tekshiruvlar saytdagi API bilan bir xil
     if (name.trim().length < 2) return setError("name");
@@ -83,14 +94,25 @@ export default function Book() {
     if (start.getTime() < Date.now() - 3_600_000) return setError("past");
     if (conflict) return setError("busy");
     if (pickup === "DELIVERY" && !address.trim()) return setError("address");
+    if (ret === "DELIVERY" && !sameReturn && !retAddress.trim()) return setError("returnAddress");
+    if (Object.values(docs).some((x) => x.state === "uploading")) return Alert.alert(d.form.docWait);
     setError(null);
     setSending(true);
     try {
       const carId = car.id ?? (await fetchCar(car.slug).catch(() => null))?.id;
       if (!carId) return setError("network");
+      const pushToken = (await getPushToken()) ?? undefined;
       const res = await createBooking({
         carId, name: name.trim(), phone: `+998${digits}`, startAt: start.toISOString(), endAt: end.toISOString(),
-        pickupType: pickup, address: pickup === "DELIVERY" ? address.trim() : undefined, comment: comment.trim() || undefined, locale,
+        pickupType: pickup, address: pickup === "DELIVERY" ? address.trim() : undefined, comment: comment.trim() || undefined, locale, pushToken,
+        ...(pickup === "DELIVERY" && point ? { lat: point.lat, lng: point.lng } : {}),
+        returnType: ret,
+        ...(ret === "DELIVERY"
+          ? sameReturn
+            ? { returnAddress: address.trim(), returnLat: point?.lat, returnLng: point?.lng }
+            : { returnAddress: retAddress.trim(), returnLat: retPoint?.lat, returnLng: retPoint?.lng }
+          : {}),
+        documents: Object.values(docs).map((x) => x.id).filter((x): x is string => !!x),
       });
       if (!res.ok) {
         if (res.error === "busy") loadBusy();
@@ -107,6 +129,15 @@ export default function Book() {
       setSending(false);
     }
   };
+
+  // Xarita WebView'da ishlaydi: telefon ilovasida bor, brauzer versiyasida yo'q
+  const mapButton = (p: Point | null, onPress: () => void) =>
+    Platform.OS === "web" ? null : (
+      <Pressable onPress={onPress} style={s.mapBtn}>
+        <Icon name={p ? "where-to-vote" : "map"} size={18} />
+        <Text style={[t.labelLg, { color: c.primary }]}>{p ? d.form.mapPicked : d.form.mapPick}</Text>
+      </Pressable>
+    );
 
   const choices: ["OFFICE" | "DELIVERY", IconName, string][] = [
     ["DELIVERY", "local-shipping", d.form.delivery],
@@ -192,8 +223,41 @@ export default function Book() {
                 <Icon name="location-on" size={20} color={c.outline} />
                 <TextInput value={address} onChangeText={setAddress} placeholder={d.form.addressPh} placeholderTextColor={c.outline} style={s.text} maxLength={200} />
               </View>
+              {mapButton(point, () => setMapFor("pickup"))}
             </Field>
           )}
+
+          <Field label={d.form.returnPlace}>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {([["OFFICE", "storefront", d.form.returnOffice], ["DELIVERY", "home", d.form.returnPickup]] as const).map(([k, icon, label]) => {
+                const active = ret === k;
+                return (
+                  <Pressable key={k} onPress={() => setRet(k)} style={[s.choice, active && s.choiceActive]}>
+                    <Icon name={icon} size={19} color={active ? c.primary : c.onVariant} />
+                    <Text style={[t.labelLg, { color: active ? c.primary : c.onVariant, flexShrink: 1 }]} numberOfLines={2}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {ret === "DELIVERY" && pickup === "DELIVERY" ? (
+              <Pressable onPress={() => setRetSame((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}>
+                <Icon name={retSame ? "check-box" : "check-box-outline-blank"} size={20} color={retSame ? c.primary : c.outline} />
+                <Text style={t.bodySm}>{d.form.sameAddress}</Text>
+              </Pressable>
+            ) : null}
+          </Field>
+
+          {ret === "DELIVERY" && !sameReturn && (
+            <Field label={d.form.returnAddress} error={errText("returnAddress")}>
+              <View style={[s.input, error === "returnAddress" && s.inputErr]}>
+                <Icon name="location-on" size={20} color={c.outline} />
+                <TextInput value={retAddress} onChangeText={setRetAddress} placeholder={d.form.returnAddressPh} placeholderTextColor={c.outline} style={s.text} maxLength={200} />
+              </View>
+              {mapButton(retPoint, () => setMapFor("return"))}
+            </Field>
+          )}
+
+          <DocsPicker value={docs} onChange={setDocs} d={d} />
 
           <Field label={d.form.comment} extra={d.form.optional}>
             <TextInput
@@ -253,6 +317,22 @@ export default function Book() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {mapFor ? (
+        <MapSheet
+          visible
+          value={mapFor === "pickup" ? point : retPoint}
+          onClose={() => setMapFor(null)}
+          onDone={(p, a) => {
+            if (mapFor === "pickup") { setPoint(p); if (a) setAddress(a); }
+            else { setRetPoint(p); if (a) setRetAddress(a); }
+            if (error === "address" || error === "returnAddress") setError(null);
+            setMapFor(null);
+          }}
+          locale={locale}
+          d={d}
+        />
+      ) : null}
+
       <DateSheet
         visible={sheet !== null}
         title={sheet === "end" ? d.form.end : d.form.start}
@@ -283,5 +363,6 @@ const s = StyleSheet.create({
   choiceActive: { backgroundColor: c.high },
   summary: { backgroundColor: c.lowest, borderRadius: 12, padding: 14, gap: 10 },
   sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.low },
   alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 12, backgroundColor: "rgba(255,180,171,0.08)", padding: 12 },
 });

@@ -69,28 +69,40 @@ model Car {
   isVisible     Boolean   @default(true)
   sortOrder     Int       @default(0)
   bookings      Booking[]
+  reviews       Review[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
 
 model Booking {
-  id         String        @id @default(cuid())
-  code       String        @unique
-  car        Car           @relation(fields: [carId], references: [id])
+  id         String            @id @default(cuid())
+  code       String            @unique
+  car        Car               @relation(fields: [carId], references: [id])
   carId      String
   name       String
   phone      String
   startAt    DateTime
   endAt      DateTime
-  pickupType PickupType    @default(OFFICE)
+  pickupType PickupType        @default(OFFICE)
   address    String?
+  // Xaritada tanlangan yetkazish nuqtasi
+  lat        Float?
+  lng        Float?
+  // Qaytarish joyi (null = ko'rsatilmagan, eski bronlar) va uning manzili/nuqtasi
+  returnType PickupType?
+  retAddress String?
+  retLat     Float?
+  retLng     Float?
   comment    String?
   days       Int
   totalPrice Int?
-  status     BookingStatus @default(NEW)
+  status     BookingStatus     @default(NEW)
   adminNote  String?
-  locale     String        @default("uz")
-  createdAt  DateTime      @default(now())
+  locale     String            @default("uz")
+  // Ilovadan kelgan bron uchun Expo push token (status o'zgarsa mijozga bildirishnoma)
+  pushToken  String?
+  documents  BookingDocument[]
+  createdAt  DateTime          @default(now())
 
   @@index([phone, createdAt])
   @@index([status, createdAt])
@@ -101,4 +113,54 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Mijoz sharhi. Admin tasdiqlamaguncha saytda ko'rinmaydi.
+model Review {
+  id        String       @id @default(cuid())
+  car       Car          @relation(fields: [carId], references: [id], onDelete: Cascade)
+  carId     String
+  name      String
+  rating    Int
+  text      String
+  status    ReviewStatus @default(PENDING)
+  locale    String       @default("uz")
+  // spamni cheklash uchun IP'ning hash'i (IP o'zi saqlanmaydi)
+  ipHash    String?
+  createdAt DateTime     @default(now())
+
+  @@index([carId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+enum DocumentKind {
+  LICENSE
+  PASSPORT
+}
+
+// Mijoz hujjati (haydovchilik guvohnomasi, pasport) surati. Fayl Vercel Blob'da, havola faqat serverda
+// saqlanadi: mijozga ham, saytga ham ko'rsatilmaydi, admin uni /api/admin/documents/[id] orqali ko'radi.
+model BookingDocument {
+  id        String       @id
+  kind      DocumentKind
+  blobUrl   String
+  private   Boolean      @default(false)
+  size      Int
+  mime      String
+  // Bron yuborilmaguncha null; 1 kundan keyin bog'lanmagan fayllar o'chiriladi
+  booking   Booking?     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String?
+  ipHash    String
+  createdAt DateTime     @default(now())
+
+  @@index([bookingId])
+  @@index([ipHash, createdAt])
+  @@index([bookingId, createdAt])
 }
