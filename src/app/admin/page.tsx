@@ -5,6 +5,7 @@ import { formatSum, prettyPhone } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { AdminShell } from "./AdminShell";
 import { updateBooking } from "./actions";
+import { yandexLink } from "@/lib/geo";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,11 @@ const QUICK: Record<BookingStatus, { to: BookingStatus; label: string; icon: str
   DONE: [],
   CANCELLED: [],
 };
+function MapLink({ lat, lng }: { lat: number | null; lng: number | null }) {
+  if (lat == null || lng == null) return null;
+  return <a href={yandexLink(lat, lng)} target="_blank" rel="noreferrer" className="whitespace-nowrap text-xs font-bold text-gold">📍 xaritada</a>;
+}
+
 const fmt = (d: Date) => new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
 
 export default async function AdminBookings({ searchParams }: { searchParams: Promise<{ status?: string; clash?: string }> }) {
@@ -101,7 +107,11 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Mashina</p><p className="font-semibold">{b.car.brand} {b.car.model}</p></div>
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Muddat</p><p>{fmt(b.startAt)} → {fmt(b.endAt)} <span className="text-muted">({b.days} kun)</span></p></div>
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Mijoz</p><p>{b.name}</p><a href={`tel:${b.phone}`} className="font-semibold text-gold">{prettyPhone(b.phone)}</a></div>
-              <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Joy</p><p>{b.pickupType === "DELIVERY" ? `Yetkazish: ${b.address}` : "Ofisdan"}</p></div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-dim">Joy</p>
+                <p>{b.pickupType === "DELIVERY" ? `Yetkazish: ${b.address}` : "Ofisdan"} <MapLink lat={b.lat} lng={b.lng} /></p>
+                {b.returnType && <p className="mt-1 text-muted">↩ {b.returnType === "DELIVERY" ? `Qaytarish: ${b.retAddress}` : "Ofisga qaytaradi"} <MapLink lat={b.retLat} lng={b.retLng} /></p>}
+              </div>
             </div>
             {b.comment && <p className="mt-3 rounded-lg bg-raised p-3 text-sm text-muted">💬 {b.comment}</p>}
             {QUICK[b.status].length > 0 && (

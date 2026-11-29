@@ -43,12 +43,18 @@ export type BookingInput = {
   endAt: string;
   pickupType: "OFFICE" | "DELIVERY";
   address?: string;
+  lat?: number;
+  lng?: number;
+  returnType?: "OFFICE" | "DELIVERY";
+  returnAddress?: string;
+  returnLat?: number;
+  returnLng?: number;
   comment?: string;
   locale: "uz" | "ru";
   pushToken?: string;
 };
 
-export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "rate" | "server" | "network" | "busy";
+export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "returnAddress" | "rate" | "server" | "network" | "busy";
 
 export async function createBooking(input: BookingInput): Promise<{ ok: true; code: string } | { ok: false; error: BookingError }> {
   try {
@@ -60,7 +66,43 @@ export async function createBooking(input: BookingInput): Promise<{ ok: true; co
     if (status === 429) return { ok: false, error: "rate" };
     if (status === 409) return { ok: false, error: "busy" };
     const field = data.field as BookingError | undefined;
-    return { ok: false, error: field && ["name", "phone", "dates", "past", "address"].includes(field) ? field : "server" };
+    return { ok: false, error: field && ["name", "phone", "dates", "past", "address", "returnAddress"].includes(field) ? field : "server" };
+  } catch {
+    return { ok: false, error: "network" };
+  }
+}
+
+/** Xaritadagi nuqtaning manzili (sayt serveri orqali OpenStreetMap'dan) */
+export async function reverseGeocode(lat: number, lng: number, locale: "uz" | "ru"): Promise<string | null> {
+  try {
+    const { data } = await getJson<{ address?: string | null }>(`/api/geocode?lat=${lat}&lng=${lng}&lang=${locale}`);
+    return data.address ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type Review = { id: string; name: string; rating: number; text: string; createdAt: string };
+export type Reviews = { reviews: Review[]; average: number | null; count: number };
+
+export async function fetchReviews(slug: string): Promise<Reviews | null> {
+  try {
+    const { status, data } = await getJson<Reviews>(`/api/cars/${encodeURIComponent(slug)}/reviews`);
+    return status === 200 && Array.isArray(data.reviews) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export type ReviewError = "name" | "rating" | "text" | "rate" | "server" | "network";
+
+export async function sendReview(input: { slug: string; name: string; rating: number; text: string; locale: "uz" | "ru" }): Promise<{ ok: true } | { ok: false; error: ReviewError }> {
+  try {
+    const { status, data } = await getJson<{ field?: string }>("/api/reviews", { method: "POST", body: JSON.stringify({ ...input, website: "" }) });
+    if (status === 201) return { ok: true };
+    if (status === 429) return { ok: false, error: "rate" };
+    const field = data.field as ReviewError | undefined;
+    return { ok: false, error: field && ["name", "rating", "text"].includes(field) ? field : "server" };
   } catch {
     return { ok: false, error: "network" };
   }
