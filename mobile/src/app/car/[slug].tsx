@@ -6,6 +6,7 @@ import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimen
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gearbox } from "../../components/CarCards";
 import { BackHeader } from "../../components/Header";
+import { Reviews } from "../../components/Reviews";
 import { DarkButton, Icon, type IconName } from "../../components/ui";
 import { formatSum } from "../../lib/format";
 import { carImage } from "../../lib/images";
@@ -62,7 +63,7 @@ export default function CarScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <BackHeader title={d.car.title} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }} keyboardShouldPersistTaps="handled">
         {/* Galereya */}
         <View style={{ height: 320, backgroundColor: c.lowest }}>
           <ScrollView
@@ -156,6 +157,9 @@ export default function CarScreen() {
               ))}
             </View>
           </View>
+
+          {/* Sharhlar */}
+          <Reviews slug={car.slug} locale={locale} d={d} />
 
           {/* Kafolat */}
           <View style={s.guarantee}>
