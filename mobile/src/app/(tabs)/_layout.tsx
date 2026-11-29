@@ -10,6 +10,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: t.tabs.home }} />
       <Tabs.Screen name="cars" options={{ title: t.tabs.cars }} />
       <Tabs.Screen name="book" options={{ title: t.tabs.book }} />
+      <Tabs.Screen name="profile" options={{ title: t.tabs.profile }} />
       <Tabs.Screen name="contacts" options={{ title: t.tabs.contacts }} />
     </Tabs>
   );

@@ -4,7 +4,7 @@ import { CatalogCard } from "../../components/CarCards";
 import { BrandHeader } from "../../components/Header";
 import { OfflineBanner } from "../../components/OfflineBanner";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { Dot, Icon } from "../../components/ui";
+import { DarkButton, Dot, Icon, IconCircle } from "../../components/ui";
 import { site } from "../../lib/site";
 import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
@@ -59,7 +59,13 @@ export default function Cars() {
           </View>
         }
         renderItem={({ item }) => <View style={{ paddingHorizontal: 20, paddingTop: 16 }}><CatalogCard car={item} d={d} /></View>}
-        ListEmptyComponent={<Text style={[t.bodySm, { textAlign: "center", marginTop: 40 }]}>{d.cars.empty}</Text>}
+        ListEmptyComponent={
+          <View style={s.empty}>
+            <IconCircle name="search-off" size={56} iconSize={28} bg={c.container} />
+            <Text style={[t.bodySm, { textAlign: "center" }]}>{d.cars.empty}</Text>
+            {filter !== "ALL" ? <DarkButton label={d.common.all} icon="filter-alt-off" onPress={() => setFilter("ALL")} style={{ alignSelf: "stretch" }} /> : null}
+          </View>
+        }
         ListFooterComponent={
           <Pressable onPress={() => Linking.openURL(site.phoneHref)} style={s.help}>
             <View style={s.helpIcon}><Icon name="support-agent" size={24} /></View>
@@ -79,6 +85,7 @@ const s = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: "rgba(255,255,255,0.06)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
   chipActive: { backgroundColor: "rgba(201,164,92,0.22)", borderColor: "rgba(201,164,92,0.45)" },
   chipCount: { fontFamily: f.display, fontSize: 10, color: c.primary, backgroundColor: "rgba(0,0,0,0.2)", paddingHorizontal: 6, borderRadius: 999, overflow: "hidden" },
+  empty: { alignItems: "center", gap: 12, margin: 20, marginTop: 24, padding: 24, borderRadius: 16, backgroundColor: c.low },
   help: { flexDirection: "row", alignItems: "center", gap: 14, margin: 20, marginTop: 24, padding: 16, borderRadius: 16, backgroundColor: c.high },
   helpIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(232,193,118,0.1)", alignItems: "center", justifyContent: "center" },
 });

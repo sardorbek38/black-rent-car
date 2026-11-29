@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { randomInt } from "crypto";
+import { randomBytes, randomInt } from "crypto";
 import { prisma } from "@/lib/db";
 import { formatSum, normalizePhone, prettyPhone, rentalDays, totalPrice } from "@/lib/format";
 import { escapeHtml, notifyTelegram } from "@/lib/telegram";
 import { findConflict, lockCar } from "@/lib/availability";
 import { cleanPushToken } from "@/lib/push";
 import { validPoint, yandexLink } from "@/lib/geo";
-import { MAX_DOCS_PER_BOOKING, isDocId } from "@/lib/documents";
+import { MAX_DOCS_PER_BOOKING, hashIp, isDocId } from "@/lib/documents";
 
 export const runtime = "nodejs";
 
@@ -60,6 +60,12 @@ export async function POST(req: Request) {
 
   const recent = await prisma.booking.count({ where: { phone, createdAt: { gte: new Date(Date.now() - 60_000) } } });
   if (recent >= 3) return NextResponse.json({ error: "rate" }, { status: 429 });
+  // Telefon raqamini almashtirib spam qilishning oldini olish: bitta IP'dan soatiga 10 tagacha bron.
+  // Mobil operatorlarda ko'p odam bitta IP'da bo'lishi mumkin, shuning uchun chegara yumshoq.
+  const ipHash = hashIp(req);
+  const fromIp = await prisma.booking.count({ where: { ipHash, createdAt: { gte: new Date(Date.now() - 60 * 60_000) } } });
+  if (fromIp >= 10) return NextResponse.json({ error: "rate" }, { status: 429 });
+  const accessKey = randomBytes(16).toString("hex");
 
   const days = rentalDays(startAt, endAt);
   const total = totalPrice(car, days);
@@ -73,7 +79,7 @@ export async function POST(req: Request) {
       if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue; // kod takrorlansa qayta urinamiz
       const created = await tx.booking.create({
         data: {
-          code, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken,
+          code, accessKey, ipHash, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken,
           lat: point?.lat, lng: point?.lng,
           returnType, retAddress: returnAddress, retLat: returnPoint?.lat, retLng: returnPoint?.lng,
         },
@@ -113,5 +119,6 @@ export async function POST(req: Request) {
     ].filter(Boolean).join("\n"),
   );
 
-  return NextResponse.json({ code: booking.code }, { status: 201 });
+  // key: mijoz o'z bronini ko'rishi uchun maxfiy kalit (sayt bron sahifasi va ilovadagi "Mening bronlarim")
+  return NextResponse.json({ code: booking.code, key: accessKey }, { status: 201 });
 }

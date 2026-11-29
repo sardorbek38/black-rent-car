@@ -4,7 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-na
 import { BrandHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
 import { Dot, Icon, IconCircle, type IconName } from "../../components/ui";
-import { site } from "../../lib/site";
+import { site, telegramHref, whatsappHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
 
@@ -67,10 +67,10 @@ export default function Contacts() {
             <Text style={s.mini}>{d.contacts.fast}</Text>
           </View>
           <Item icon="call" label={d.contacts.phone} value={site.phone} action={<SmallBtn gold icon="phone-forwarded" onPress={call} />} />
-          {site.telegram ? (
-            <Item icon="send" label={d.contacts.telegram} value={`@${site.telegram}`} sub={d.contacts.telegramSub}
-              action={<SmallBtn label={d.contacts.write} icon="arrow-outward" onPress={() => Linking.openURL(`https://t.me/${site.telegram}`)} />} />
-          ) : null}
+          <Item icon="send" label={d.contacts.telegram} value={site.telegram ? `@${site.telegram}` : site.phone} sub={d.contacts.telegramSub}
+            action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(telegramHref).catch(() => {})} />} />
+          <Item icon="chat" label={d.contacts.whatsapp} value={site.phone} sub={d.contacts.whatsappSub}
+            action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(whatsappHref).catch(() => {})} />} />
           <Item icon="photo-camera" label={d.contacts.instagram} value={`@${site.instagram}`}
             action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(site.instagramHref)} />} />
           <Item icon="language" label={d.contacts.website} value={site.website.replace("https://", "")}

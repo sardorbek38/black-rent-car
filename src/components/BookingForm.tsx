@@ -188,7 +188,7 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
         setSending(false);
         return;
       }
-      router.push(`/${locale}/booking/${data.code}`);
+      router.push(`/${locale}/booking/${data.code}${data.key ? `?k=${data.key}` : ""}`);
     } catch {
       setErrors({ form: f.errors.server });
       setSending(false);

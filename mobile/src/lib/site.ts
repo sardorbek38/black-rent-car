@@ -11,3 +11,8 @@ export const site = {
   telegram: null as string | null, // [?] mijozdan so'ralishi kerak
   website: API_BASE,
 };
+
+// WhatsApp va Telegram'da yozish: Telegram nomi berilmaguncha ikkalasi ham telefon raqam orqali ochiladi
+const digits = site.phoneHref.replace(/\D/g, "");
+export const whatsappHref = `https://wa.me/${digits}`;
+export const telegramHref = site.telegram ? `https://t.me/${site.telegram}` : `https://t.me/+${digits}`;

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { c, t } from "../lib/theme";
 import { Icon, type IconName } from "./ui";
 
-const ICONS: Record<string, IconName> = { index: "home", cars: "directions-car", book: "calendar-month", contacts: "call" };
+const ICONS: Record<string, IconName> = { index: "home", cars: "directions-car", book: "calendar-month", profile: "person", contacts: "call" };
 
 /** Stitch: suzuvchi shisha pill menyu, faol bo'lim oltin ramkada */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
@@ -45,6 +45,6 @@ const s = StyleSheet.create({
     backgroundColor: "rgba(20,20,20,0.94)", borderWidth: 1, borderColor: "rgba(255,255,255,0.1)",
     shadowColor: "#000", shadowOpacity: 0.6, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 12,
   },
-  item: { minWidth: 64, minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: "transparent" },
+  item: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, borderRadius: 999, borderWidth: 1, borderColor: "transparent" },
   active: { backgroundColor: c.goldTint, borderColor: c.goldBorder },
 });

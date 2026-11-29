@@ -11,6 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ProfileProvider } from "../lib/profile";
 import { StoreProvider } from "../lib/store";
 import { c } from "../lib/theme";
 
@@ -34,6 +35,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={theme}>
         <StoreProvider>
+          <ProfileProvider>
           <StatusBar style="light" />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
             <Stack.Screen name="(tabs)" />
@@ -41,6 +43,7 @@ export default function RootLayout() {
             <Stack.Screen name="book/[slug]" />
             <Stack.Screen name="done" options={{ gestureEnabled: false, animation: "fade" }} />
           </Stack>
+          </ProfileProvider>
         </StoreProvider>
       </ThemeProvider>
     </SafeAreaProvider>

@@ -14,6 +14,7 @@ import { getPushToken } from "../../lib/push";
 import { rangeBlocked, startBlocked, type BusyRange } from "../../lib/busy";
 import { formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
 import { carImage } from "../../lib/images";
+import { useProfile } from "../../lib/profile";
 import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
 
@@ -43,9 +44,11 @@ export default function Book() {
   const { t: d, locale, cars } = useStore();
   const insets = useSafeAreaInsets();
   const car = cars.find((x) => x.slug === slug);
+  const { profile, saveProfile, addBooking } = useProfile();
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  // Profil to'ldirilgan bo'lsa ism va raqam o'zi yoziladi
+  const [name, setName] = useState(profile.name);
+  const [phone, setPhone] = useState(profile.phone);
   const [start, setStart] = useState(defaultStart);
   const [end, setEnd] = useState(() => new Date(defaultStart().getTime() + 86_400_000));
   const [sheet, setSheet] = useState<"start" | "end" | null>(null);
@@ -118,6 +121,14 @@ export default function Book() {
         if (res.error === "busy") loadBusy();
         return setError(res.error);
       }
+      // Profil va "Mening bronlarim" faqat shu telefonda saqlanadi
+      saveProfile({ name, phone: digits });
+      if (res.key)
+        addBooking({
+          code: res.code, key: res.key, slug: car.slug, carName: `${car.brand} ${car.model}`, image: car.images[0] ?? null,
+          start: start.toISOString(), end: end.toISOString(), days, total: total ?? null, pickup,
+          address: pickup === "DELIVERY" ? address.trim() : "", createdAt: new Date().toISOString(), status: "NEW",
+        });
       router.replace({
         pathname: "/done",
         params: {

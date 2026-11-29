@@ -6,15 +6,18 @@ import { getDict, type Locale } from "@/lib/i18n";
 import { formatSum, prettyPhone } from "@/lib/format";
 import { site } from "@/lib/site";
 import { Icon } from "@/components/Icon";
+import { keyMatches } from "@/lib/bookingKey";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false } };
 
-export default async function BookingDone({ params }: { params: Promise<{ locale: Locale; code: string }> }) {
+export default async function BookingDone({ params, searchParams }: { params: Promise<{ locale: Locale; code: string }>; searchParams: Promise<{ k?: string }> }) {
   const { locale, code } = await params;
+  const { k } = await searchParams;
   const t = getDict(locale);
   const b = await prisma.booking.findUnique({ where: { code }, include: { car: true } });
-  if (!b) notFound();
+  // Kodni taxmin qilib boshqa mijozning ismi, telefoni va manzilini ko'rib bo'lmasin: maxfiy kalit shart
+  if (!b || !keyMatches(b.accessKey, k)) notFound();
   const fmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "uz-UZ", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
 

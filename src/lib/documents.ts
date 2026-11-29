@@ -24,7 +24,7 @@ function store() {
 }
 export const docsEnabled = () => store() !== null;
 
-export function hashIp(req: Request) {
+export function hashIp(req: Request | { headers: Headers }) {
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
   return createHash("sha256").update(`${process.env.ADMIN_SECRET ?? ""}:${ip}`).digest("hex").slice(0, 32);
 }

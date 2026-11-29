@@ -4,7 +4,7 @@ export type Locale = "uz" | "ru";
 
 const uz = {
   brandSub: "Toshkent • 24/7",
-  tabs: { home: "Bosh", cars: "Mashinalar", book: "Bron", contacts: "Aloqa" },
+  tabs: { home: "Bosh", cars: "Mashinalar", book: "Bron", profile: "Profil", contacts: "Aloqa" },
   common: {
     perDay: "so'm/kun", sum: "so'm", priceOnRequest: "Narx so'raladi", tbd: "Aniqlanmoqda",
     book: "Bron qilish", call: "Qo'ng'iroq", callFull: "Qo'ng'iroq qilish", all: "Hammasi",
@@ -94,18 +94,38 @@ const uz = {
       busy: "Bu vaqtda mashina band. Bo'sh kunlarni tanlang",
     },
   },
+  profile: {
+    title: "Profil", sub: "Ma'lumotlaringiz faqat shu telefonda saqlanadi",
+    hint: "Ism va raqamingizni bir marta kiriting: bron formasi o'zi to'ladi",
+    guest: "Mehmon", save: "Saqlash", saved: "Saqlandi", edit: "Tahrirlash",
+    errName: "Ismingizni kiriting", errPhone: "Raqamni to'liq kiriting",
+    myBookings: "Mening bronlarim", updated: "Holat yangilandi", refresh: "Yangilash",
+    noBookings: "Hali bron yo'q", noBookingsText: "Mashinani tanlab bron qiling: holati shu yerda ko'rinib turadi.",
+    pickCar: "Mashina tanlash",
+    loadError: "Holatni yangilab bo'lmadi. Oxirgi ma'lum holat ko'rsatilmoqda",
+    status: { NEW: "Tasdiqlash kutilmoqda", CONFIRMED: "Tasdiqlandi", ACTIVE: "Ijarada", DONE: "Yakunlandi", CANCELLED: "Bekor qilindi" },
+    statusHint: {
+      NEW: "Menejer tez orada qo'ng'iroq qiladi", CONFIRMED: "Mashina siz uchun band qilindi", ACTIVE: "Yaxshi yo'l!",
+      DONE: "Bizni tanlaganingiz uchun rahmat", CANCELLED: "Savol bo'lsa, qo'ng'iroq qiling",
+    },
+    language: "Ilova tili", help: "Yordam kerakmi?",
+    clear: "Ma'lumotlarni o'chirish", clearTitle: "O'chirilsinmi?",
+    clearText: "Ism, raqam va bronlar ro'yxati shu telefondan o'chiriladi. Bronlarning o'zi bekor qilinmaydi.",
+    cancel: "Bekor", confirmClear: "O'chirish",
+  },
   done: {
     title: "Bron qabul qilindi!",
     lead: "Buyurtmangiz muvaffaqiyatli ro'yxatdan o'tdi. Menejerimiz tez orada siz bilan bog'lanadi.",
     id: "Buyurtma ID", receipt: "Bron kvitansiyasi", pending: "Tasdiqlash kutilmoqda", car: "Avtomobil",
     period: "Muddati:", place: "Manzil:", client: "Mijoz:", total: "Jami to'lov", totalNote: "Taxminiy, depozitsiz",
-    help: "Savollaringiz bo'lsa, biz bilan to'g'ridan-to'g'ri telefon yoki Instagram orqali bog'lanishingiz mumkin.",
-    home: "Bosh sahifaga qaytish",
+    help: "Bron holatini \"Profil\" bo'limida kuzatishingiz mumkin. Savol bo'lsa, telefon, Telegram yoki WhatsApp orqali yozing.",
+    home: "Bosh sahifaga qaytish", myBookings: "Mening bronlarim",
   },
   contacts: {
     title: "Aloqa va manzil", lead: "24/7 mijozlarni qo'llab-quvvatlash xizmati",
     direct: "To'g'ridan-to'g'ri aloqa", fast: "Tezkor javob", phone: "Telefon raqam",
-    telegram: "Rasmiy Telegram", telegramSub: "Menejer bilan shaxsiy chat", write: "Yozish",
+    telegram: "Telegram", telegramSub: "Menejer bilan shaxsiy chat", write: "Yozish",
+    whatsapp: "WhatsApp", whatsappSub: "Tezkor yozishma",
     instagram: "Rasmiy Instagram", open: "Ochish", website: "Veb-sayt",
     hoursTitle: "Ish tartibi va xizmat",
     hours: [
@@ -123,7 +143,7 @@ export type Dict = typeof uz;
 
 const ru: Dict = {
   brandSub: "Ташкент • 24/7",
-  tabs: { home: "Главная", cars: "Авто", book: "Бронь", contacts: "Контакты" },
+  tabs: { home: "Главная", cars: "Авто", book: "Бронь", profile: "Профиль", contacts: "Контакты" },
   common: {
     perDay: "сум/сутки", sum: "сум", priceOnRequest: "Цена по запросу", tbd: "Уточняется",
     book: "Забронировать", call: "Позвонить", callFull: "Позвонить", all: "Все",
@@ -213,18 +233,38 @@ const ru: Dict = {
       busy: "В это время машина занята. Выберите свободные дни",
     },
   },
+  profile: {
+    title: "Профиль", sub: "Ваши данные хранятся только на этом телефоне",
+    hint: "Введите имя и номер один раз: форма бронирования заполнится сама",
+    guest: "Гость", save: "Сохранить", saved: "Сохранено", edit: "Изменить",
+    errName: "Введите имя", errPhone: "Введите номер полностью",
+    myBookings: "Мои брони", updated: "Статус обновлён", refresh: "Обновить",
+    noBookings: "Броней пока нет", noBookingsText: "Выберите машину и забронируйте: статус будет виден здесь.",
+    pickCar: "Выбрать машину",
+    loadError: "Не удалось обновить статус. Показан последний известный",
+    status: { NEW: "Ожидает подтверждения", CONFIRMED: "Подтверждена", ACTIVE: "В аренде", DONE: "Завершена", CANCELLED: "Отменена" },
+    statusHint: {
+      NEW: "Менеджер скоро позвонит", CONFIRMED: "Машина забронирована для вас", ACTIVE: "Хорошей дороги!",
+      DONE: "Спасибо, что выбрали нас", CANCELLED: "Если есть вопросы, позвоните нам",
+    },
+    language: "Язык приложения", help: "Нужна помощь?",
+    clear: "Удалить данные", clearTitle: "Удалить?",
+    clearText: "Имя, номер и список броней будут удалены с этого телефона. Сами брони не отменяются.",
+    cancel: "Отмена", confirmClear: "Удалить",
+  },
   done: {
     title: "Заявка принята!",
     lead: "Ваш заказ успешно зарегистрирован. Наш менеджер скоро свяжется с вами.",
     id: "ID заказа", receipt: "Квитанция", pending: "Ожидает подтверждения", car: "Автомобиль",
     period: "Срок:", place: "Адрес:", client: "Клиент:", total: "Итого", totalNote: "Примерно, без депозита",
-    help: "Если есть вопросы, свяжитесь с нами по телефону или в Instagram.",
-    home: "На главную",
+    help: "Статус брони можно отслеживать в разделе «Профиль». Если есть вопросы, звоните или пишите в Telegram или WhatsApp.",
+    home: "На главную", myBookings: "Мои брони",
   },
   contacts: {
     title: "Контакты", lead: "Поддержка клиентов 24/7",
     direct: "Прямая связь", fast: "Быстрый ответ", phone: "Телефон",
-    telegram: "Официальный Telegram", telegramSub: "Личный чат с менеджером", write: "Написать",
+    telegram: "Telegram", telegramSub: "Личный чат с менеджером", write: "Написать",
+    whatsapp: "WhatsApp", whatsappSub: "Быстрая переписка",
     instagram: "Официальный Instagram", open: "Открыть", website: "Веб-сайт",
     hoursTitle: "Режим работы и услуги",
     hours: [

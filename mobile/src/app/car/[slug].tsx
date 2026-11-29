@@ -10,7 +10,7 @@ import { Reviews } from "../../components/Reviews";
 import { DarkButton, Icon, type IconName } from "../../components/ui";
 import { formatSum } from "../../lib/format";
 import { carImage } from "../../lib/images";
-import { API_BASE, site } from "../../lib/site";
+import { API_BASE, site, telegramHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
 import { c, f, t } from "../../lib/theme";
 
@@ -176,6 +176,13 @@ export default function CarScreen() {
       <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
         <Pressable accessibilityLabel={d.common.callFull} onPress={() => Linking.openURL(site.phoneHref)} style={s.round}>
           <Icon name="call" size={24} />
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Telegram"
+          onPress={() => Linking.openURL(telegramHref).catch(() => {})}
+          style={s.round}
+        >
+          <Icon name="send" size={22} />
         </Pressable>
         <Pressable onPress={() => router.push(`/book/${car.slug}`)} style={({ pressed }) => [s.bookBtn, pressed && { opacity: 0.9 }]}>
           <Text style={[t.headlineSm, { fontFamily: f.display, color: c.onPrimary, textTransform: "uppercase", letterSpacing: 1.2 }]}>{d.common.book}</Text>

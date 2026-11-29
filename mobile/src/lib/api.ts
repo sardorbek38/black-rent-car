@@ -57,13 +57,13 @@ export type BookingInput = {
 
 export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "returnAddress" | "rate" | "server" | "network" | "busy";
 
-export async function createBooking(input: BookingInput): Promise<{ ok: true; code: string } | { ok: false; error: BookingError }> {
+export async function createBooking(input: BookingInput): Promise<{ ok: true; code: string; key: string | null } | { ok: false; error: BookingError }> {
   try {
-    const { status, data } = await getJson<{ code?: string; error?: string; field?: string }>("/api/bookings", {
+    const { status, data } = await getJson<{ code?: string; key?: string; error?: string; field?: string }>("/api/bookings", {
       method: "POST",
       body: JSON.stringify({ ...input, website: "" }),
-    });
-    if (status === 201 && data.code) return { ok: true, code: data.code };
+    }, 20_000);
+    if (status === 201 && data.code) return { ok: true, code: data.code, key: typeof data.key === "string" ? data.key : null };
     if (status === 429) return { ok: false, error: "rate" };
     if (status === 409) return { ok: false, error: "busy" };
     const field = data.field as BookingError | undefined;
@@ -124,5 +124,18 @@ export async function uploadDocument(uri: string, kind: "LICENSE" | "PASSPORT"):
     return null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export type BookingStatus = "NEW" | "CONFIRMED" | "ACTIVE" | "DONE" | "CANCELLED";
+export type BookingState = { code: string; status: BookingStatus; startAt: string; endAt: string; days: number; totalPrice: number | null };
+
+/** "Mening bronlarim": telefonda saqlangan bronlarning hozirgi holati. null = internet/server xatosi. */
+export async function fetchMyBookings(items: { code: string; key: string }[]): Promise<BookingState[] | null> {
+  try {
+    const { status, data } = await getJson<{ bookings?: BookingState[] }>("/api/bookings/status", { method: "POST", body: JSON.stringify({ items }) });
+    return status === 200 && Array.isArray(data.bookings) ? data.bookings : null;
+  } catch {
+    return null;
   }
 }

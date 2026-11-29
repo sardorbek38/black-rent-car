@@ -101,11 +101,17 @@ model Booking {
   locale     String            @default("uz")
   // Ilovadan kelgan bron uchun Expo push token (status o'zgarsa mijozga bildirishnoma)
   pushToken  String?
+  // Mijozning maxfiy kaliti: bron sahifasi va "Mening bronlarim" faqat shu kalit bilan ochiladi
+  // (BR-123456 kodini taxmin qilib boshqaning ma'lumotini ko'rib bo'lmaydi). Eski bronlarda null.
+  accessKey  String?
+  // Spamni IP bo'yicha cheklash uchun IP'ning hash'i (IP o'zi saqlanmaydi)
+  ipHash     String?
   documents  BookingDocument[]
   createdAt  DateTime          @default(now())
 
   @@index([phone, createdAt])
   @@index([status, createdAt])
+  @@index([ipHash, createdAt])
 }
 
 // Sozlamalar (masalan admin parolining hash'i)
