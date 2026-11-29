@@ -123,3 +123,25 @@ export async function deleteCar(fd: FormData) {
   revalidatePath("/", "layout");
   redirect("/admin/cars");
 }
+
+const REVIEW_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+
+// Sharhni tasdiqlash / rad etish / o'chirish
+export async function moderateReview(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const op = String(fd.get("op"));
+  const back = String(fd.get("back") ?? "");
+  const review = await prisma.review.findUnique({ where: { id }, include: { car: { select: { slug: true } } } });
+  if (review) {
+    if (op === "delete") await prisma.review.delete({ where: { id } });
+    else {
+      const status = REVIEW_STATUSES.find((s) => s === op);
+      if (status) await prisma.review.update({ where: { id }, data: { status } });
+    }
+    // Mashina sahifasi keshlanadi: yangilangan sharhlar darhol ko'rinsin
+    for (const l of ["uz", "ru"]) revalidatePath(`/${l}/cars/${review.car.slug}`);
+  }
+  revalidatePath("/admin/reviews");
+  redirect(back.startsWith("/admin/reviews") ? back : "/admin/reviews");
+}

@@ -4,13 +4,18 @@ import { prisma } from "@/lib/db";
 import { formatSum, normalizePhone, prettyPhone, rentalDays, totalPrice } from "@/lib/format";
 import { escapeHtml, notifyTelegram } from "@/lib/telegram";
 import { findConflict, lockCar } from "@/lib/availability";
+import { validPoint, yandexLink } from "@/lib/geo";
 
 export const runtime = "nodejs";
 
 type Body = {
   carId?: string; name?: string; phone?: string; startAt?: string; endAt?: string;
   pickupType?: string; address?: string; comment?: string; locale?: string; website?: string;
+  lat?: number; lng?: number;
+  returnType?: string; returnAddress?: string; returnLat?: number; returnLng?: number;
 };
+
+const mapLink = (p: { lat: number; lng: number } | null) => (p ? ` (<a href="${yandexLink(p.lat, p.lng)}">xaritada</a>)` : "");
 
 const bad = (field: string, status = 400) => NextResponse.json({ error: "invalid", field }, { status });
 
@@ -35,6 +40,12 @@ export async function POST(req: Request) {
   const pickupType = body.pickupType === "DELIVERY" ? "DELIVERY" : "OFFICE";
   const address = (body.address ?? "").trim().slice(0, 200) || null;
   if (pickupType === "DELIVERY" && !address) return bad("address");
+  const point = pickupType === "DELIVERY" ? validPoint(body.lat, body.lng) : null;
+  // Qaytarish joyi ixtiyoriy: eski ilova versiyasi yubormaydi
+  const returnType = body.returnType === "DELIVERY" ? "DELIVERY" : body.returnType === "OFFICE" ? "OFFICE" : null;
+  const returnAddress = returnType === "DELIVERY" ? (body.returnAddress ?? "").trim().slice(0, 200) || null : null;
+  if (returnType === "DELIVERY" && !returnAddress) return bad("returnAddress");
+  const returnPoint = returnType === "DELIVERY" ? validPoint(body.returnLat, body.returnLng) : null;
   const comment = (body.comment ?? "").trim().slice(0, 500) || null;
   const locale = body.locale === "ru" ? "ru" : "uz";
 
@@ -55,7 +66,11 @@ export async function POST(req: Request) {
       const code = `BR-${randomInt(100000, 999999)}`;
       if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue; // kod takrorlansa qayta urinamiz
       return tx.booking.create({
-        data: { code, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale },
+        data: {
+          code, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale,
+          lat: point?.lat, lng: point?.lng,
+          returnType, retAddress: returnAddress, retLat: returnPoint?.lat, retLng: returnPoint?.lng,
+        },
       });
     }
     return null;
@@ -72,7 +87,8 @@ export async function POST(req: Request) {
       `📅 ${fmt(startAt)} → ${fmt(endAt)} (${days} kun)`,
       `👤 ${escapeHtml(name)}`,
       `📞 ${prettyPhone(phone)}`,
-      pickupType === "DELIVERY" ? `📍 Yetkazish: ${escapeHtml(address ?? "")}` : "📍 Ofisdan oladi",
+      pickupType === "DELIVERY" ? `📍 Yetkazish: ${escapeHtml(address ?? "")}${mapLink(point)}` : "📍 Ofisdan oladi",
+      returnType === "DELIVERY" ? `↩️ Qaytarish: ${escapeHtml(returnAddress ?? "")}${mapLink(returnPoint)}` : returnType === "OFFICE" ? "↩️ Ofisga qaytaradi" : "",
       comment ? `💬 ${escapeHtml(comment)}` : "",
       `💰 ${total ? `${formatSum(total)} so'm` : "narx belgilanmagan"}`,
       `🌐 Til: ${locale}`,

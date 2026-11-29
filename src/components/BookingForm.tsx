@@ -1,11 +1,19 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import type { Dict, Locale } from "@/lib/i18n";
 import { dailyRate, formatSum, rentalDays } from "@/lib/format";
 import { parseBusy, rangeBlocked, type BusyJson, type BusyRange } from "@/lib/busy";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { Icon } from "./Icon";
+import type { Point } from "./MapPicker";
+
+// Xarita faqat brauzerda va kerak bo'lganda yuklanadi
+const MapPicker = dynamic(() => import("./MapPicker").then((m) => m.MapPicker), {
+  ssr: false,
+  loading: () => <div className="h-56 animate-pulse rounded-xl border border-line bg-raised/50 sm:h-64" />,
+});
 
 type CarPrices = { id: string; slug: string; pricePerDay: number | null; price3Days: number | null; price7Days: number | null };
 
@@ -45,7 +53,11 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
     // Sanalar faqat brauzerda qo'yiladi: sahifa oldindan (eski sanada) tayyorlanadi
     name: "", phone: "", startAt: "", endAt: "",
     pickupType: "OFFICE" as "OFFICE" | "DELIVERY", address: "", comment: "", website: "",
+    returnType: "OFFICE" as "OFFICE" | "DELIVERY", retAddress: "",
   });
+  const [point, setPoint] = useState<Point | null>(null);
+  const [retPoint, setRetPoint] = useState<Point | null>(null);
+  const [retSame, setRetSame] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState<BusyRange[] | null>(null);
@@ -114,6 +126,9 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
     setForm((p) => ({ ...p, [k]: k === "phone" ? formatPhoneInput(e.target.value) : e.target.value }));
   };
 
+  // Qaytarish manzili yetkazish manzili bilan bir xil bo'lishi mumkin
+  const sameReturn = form.pickupType === "DELIVERY" && retSame;
+
   function validate() {
     const er: Record<string, string> = {};
     if (form.name.trim().length < 2) er.name = f.errors.name;
@@ -122,6 +137,7 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
     if (new Date(form.startAt).getTime() < Date.now() - 60 * 60 * 1000) er.startAt = f.errors.past;
     if (days && conflict) er.endAt = f.errors.busy;
     if (form.pickupType === "DELIVERY" && form.address.trim().length < 3) er.address = f.errors.address;
+    if (form.returnType === "DELIVERY" && !sameReturn && form.retAddress.trim().length < 3) er.returnAddress = f.errors.returnAddress;
     return er;
   }
 
@@ -136,7 +152,14 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form,
+          name: form.name, comment: form.comment, website: form.website, pickupType: form.pickupType,
+          address: form.pickupType === "DELIVERY" ? form.address : "",
+          lat: form.pickupType === "DELIVERY" ? point?.lat : undefined,
+          lng: form.pickupType === "DELIVERY" ? point?.lng : undefined,
+          returnType: form.returnType,
+          ...(form.returnType === "DELIVERY" && (sameReturn
+            ? { returnAddress: form.address, returnLat: point?.lat, returnLng: point?.lng }
+            : { returnAddress: form.retAddress, returnLat: retPoint?.lat, returnLng: retPoint?.lng })),
           carId: car.id,
           phone: `+998${form.phone.replace(/\D/g, "")}`,
           startAt: new Date(form.startAt).toISOString(),
@@ -152,6 +175,11 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
         return;
       }
       if (!res.ok) {
+        if (data.field === "address" || data.field === "returnAddress") {
+          setErrors({ [data.field]: f.errors[data.field as "address"] });
+          setSending(false);
+          return;
+        }
         setErrors({ form: res.status === 429 ? f.errors.rate : (data.field && f.errors[data.field as keyof typeof f.errors]) || f.errors.server });
         setSending(false);
         return;
@@ -240,6 +268,56 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
           {err("address")}
         </label>
       )}
+      {form.pickupType === "DELIVERY" && (
+        <MapPicker
+          value={point}
+          onPick={setPoint}
+          onAddress={(a) => { setForm((p) => ({ ...p, address: a })); setErrors((e) => ({ ...e, address: "" })); }}
+          locale={locale}
+          t={f.map}
+        />
+      )}
+      <fieldset>
+        <legend className="label">{f.returnPlace}</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(["OFFICE", "DELIVERY"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setForm((p) => ({ ...p, returnType: v }))}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold transition ${
+                form.returnType === v ? "border-gold bg-gold/10 text-gold" : "border-line bg-card text-muted hover:text-fg"
+              }`}
+              aria-pressed={form.returnType === v}
+            >
+              <Icon name={v === "OFFICE" ? "storefront" : "home_pin"} className="!text-[18px]" />
+              {v === "OFFICE" ? f.returnOffice : f.returnPickup}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {form.returnType === "DELIVERY" && form.pickupType === "DELIVERY" && (
+        <label className="flex items-center gap-2 text-sm text-muted">
+          <input type="checkbox" checked={retSame} onChange={(e) => setRetSame(e.target.checked)} className="h-4 w-4 accent-[#c9a45c]" />
+          {f.sameAddress}
+        </label>
+      )}
+      {form.returnType === "DELIVERY" && !sameReturn && (
+        <>
+          <label className="block">
+            <span className="label">{f.returnAddress}</span>
+            <input className="field" value={form.retAddress} onChange={set("retAddress")} placeholder={f.returnAddressPh} />
+            {err("returnAddress")}
+          </label>
+          <MapPicker
+            value={retPoint}
+            onPick={setRetPoint}
+            onAddress={(a) => { setForm((p) => ({ ...p, retAddress: a })); setErrors((e) => ({ ...e, returnAddress: "" })); }}
+            locale={locale}
+            t={f.map}
+          />
+        </>
+      )}
       <label className="block">
         <span className="label flex justify-between">{f.comment}<span className="normal-case tracking-normal text-dim">{f.optional}</span></span>
         <textarea className="field min-h-20 resize-y" value={form.comment} onChange={set("comment")} placeholder={f.commentPh} rows={2} />
@@ -257,7 +335,7 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
 
       {/* Xato tugma yonida ham ko'rinsin: telefonda maydonning o'zi ekrandan tashqarida qolishi mumkin */}
       {(() => {
-        const msg = errors.form || ["name", "phone", "startAt", "endAt", "address"].map((k) => errors[k]).find(Boolean);
+        const msg = errors.form || ["name", "phone", "startAt", "endAt", "address", "returnAddress"].map((k) => errors[k]).find(Boolean);
         return msg ? <p ref={alertRef} role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{msg}</p> : null;
       })()}
       <button className="btn-gold w-full !py-4" disabled={sending}>

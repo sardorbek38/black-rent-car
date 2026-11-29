@@ -69,6 +69,7 @@ model Car {
   isVisible     Boolean   @default(true)
   sortOrder     Int       @default(0)
   bookings      Booking[]
+  reviews       Review[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -84,6 +85,14 @@ model Booking {
   endAt      DateTime
   pickupType PickupType    @default(OFFICE)
   address    String?
+  // Xaritada tanlangan yetkazish nuqtasi
+  lat        Float?
+  lng        Float?
+  // Qaytarish joyi (null = ko'rsatilmagan, eski bronlar) va uning manzili/nuqtasi
+  returnType PickupType?
+  retAddress String?
+  retLat     Float?
+  retLng     Float?
   comment    String?
   days       Int
   totalPrice Int?
@@ -101,4 +110,29 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Mijoz sharhi. Admin tasdiqlamaguncha saytda ko'rinmaydi.
+model Review {
+  id        String       @id @default(cuid())
+  car       Car          @relation(fields: [carId], references: [id], onDelete: Cascade)
+  carId     String
+  name      String
+  rating    Int
+  text      String
+  status    ReviewStatus @default(PENDING)
+  locale    String       @default("uz")
+  // spamni cheklash uchun IP'ning hash'i (IP o'zi saqlanmaydi)
+  ipHash    String?
+  createdAt DateTime     @default(now())
+
+  @@index([carId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([ipHash, createdAt])
 }

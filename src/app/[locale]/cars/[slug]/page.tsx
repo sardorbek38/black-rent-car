@@ -11,6 +11,9 @@ import { BookingForm } from "@/components/BookingForm";
 import { CarCard, Price } from "@/components/CarCard";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
+import { ReviewForm } from "@/components/ReviewForm";
+import { Stars } from "@/components/Stars";
+import { carReviews } from "@/lib/reviews";
 
 export const revalidate = 3600;
 
@@ -38,7 +41,11 @@ export default async function CarPage({ params }: { params: Params }) {
   const t = getDict(locale);
   const car = await prisma.car.findUnique({ where: { slug } });
   if (!car || !car.isVisible) notFound();
-  const others = await prisma.car.findMany({ where: { isVisible: true, id: { not: car.id } }, orderBy: { sortOrder: "asc" }, take: 3 });
+  const [others, rv] = await Promise.all([
+    prisma.car.findMany({ where: { isVisible: true, id: { not: car.id } }, orderBy: { sortOrder: "asc" }, take: 3 }),
+    carReviews(car.id),
+  ]);
+  const dateFmt = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "uz-UZ", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Tashkent" });
   const name = `${car.brand} ${car.model}`;
   const tbd = t.common.tbd;
   const money = (v: number | null) => (v ? `${formatSum(v)} ${t.common.sum}` : tbd);
@@ -70,6 +77,11 @@ export default async function CarPage({ params }: { params: Params }) {
               <span className={`h-1.5 w-1.5 rounded-full ${car.status === "AVAILABLE" ? "bg-emerald-400" : "bg-dim"}`} />
               {car.status === "AVAILABLE" ? t.common.available : t.common.busy}
             </span>
+            {rv.average && (
+              <a href="#reviews" className="badge gap-1.5 border border-line bg-card text-fg">
+                <Icon name="star" fill className="!text-[14px] text-gold" />{rv.average.toFixed(1)} <span className="text-muted">({rv.count})</span>
+              </a>
+            )}
           </div>
           <h1 className="mt-3 font-display text-[32px] font-extrabold leading-tight md:text-[48px]">
             {car.brand} <span className="gold-text italic">{car.model}</span>
@@ -93,6 +105,29 @@ export default async function CarPage({ params }: { params: Params }) {
                 </div>
               ))}
             </div>
+          </section>
+
+          <section id="reviews" className="scroll-mt-24">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 className="flex items-center gap-3 font-display text-xl font-bold"><span className="h-6 w-1 rounded bg-gold" />{t.reviews.title}</h2>
+              {rv.average && (
+                <p className="flex items-center gap-2 text-sm"><span className="font-display text-2xl font-bold">{rv.average.toFixed(1)}</span><Stars value={rv.average} /><span className="text-muted">{rv.count} {t.reviews.count}</span></p>
+              )}
+            </div>
+            <div className="mt-5 space-y-3">
+              {rv.reviews.length === 0 && <p className="text-sm text-muted">{t.reviews.empty}</p>}
+              {rv.reviews.map((r) => (
+                <article key={r.id} className="card p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold">{r.name}</p>
+                    <Stars value={r.rating} />
+                  </div>
+                  <p className="mt-2 whitespace-pre-line text-sm text-muted">{r.text}</p>
+                  <p className="mt-2 text-xs text-dim">{dateFmt.format(new Date(r.createdAt))}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-4"><ReviewForm carId={car.id} locale={locale} t={t.reviews} /></div>
           </section>
 
           <section className="card p-6">
