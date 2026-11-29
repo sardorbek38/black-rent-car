@@ -49,6 +49,14 @@
           "color": "#0A0A0A",
           "defaultChannel": "bookings"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bron uchun prava va pasport suratini tanlash",
+          "cameraPermission": "Bron uchun prava va pasport suratini olish",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

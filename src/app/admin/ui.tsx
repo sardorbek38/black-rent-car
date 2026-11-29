@@ -40,6 +40,27 @@ export function DeleteCarButton({ action, id, name, compact = false }: { action:
   );
 }
 
+/** Mijoz hujjatlarini o'chirish (ijara tugagach): avval tasdiq so'raydi. */
+export function DeleteDocsButton({ action, id, back }: { action: (fd: FormData) => Promise<void>; id: string; back: string }) {
+  const [ask, setAsk] = useState(false);
+  if (!ask) {
+    return (
+      <button type="button" onClick={() => setAsk(true)} className="inline-flex items-center gap-1 text-xs font-bold text-danger">
+        <Icon name="delete" className="!text-[14px]" />O&apos;chirish
+      </button>
+    );
+  }
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2 text-xs">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="back" value={back} />
+      <span className="text-danger">Suratlar butunlay o&apos;chirilsinmi?</span>
+      <SubmitButton className="inline-flex items-center gap-1 rounded-full bg-red-600 px-3 py-1.5 font-bold text-white" pendingText="O'chirilmoqda...">Ha</SubmitButton>
+      <button type="button" onClick={() => setAsk(false)} className="btn-ghost !px-3 !py-1.5 !text-xs">Yo&apos;q</button>
+    </form>
+  );
+}
+
 // Rasmni yuklashdan oldin kichraytiramiz (telefon rasmi 5-10 MB bo'ladi), sayt tez ochilsin
 async function shrink(file: File): Promise<Blob> {
   try {

@@ -4,9 +4,9 @@ import { prisma } from "@/lib/db";
 import { formatSum, prettyPhone } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { AdminShell } from "./AdminShell";
-import { updateBooking } from "./actions";
+import { deleteBookingDocuments, updateBooking } from "./actions";
 import { yandexLink } from "@/lib/geo";
-import { SubmitButton } from "./ui";
+import { DeleteDocsButton, SubmitButton } from "./ui";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,29 @@ function MapLink({ lat, lng }: { lat: number | null; lng: number | null }) {
   return <a href={yandexLink(lat, lng)} target="_blank" rel="noreferrer" className="whitespace-nowrap text-xs font-bold text-gold">📍 xaritada</a>;
 }
 
+// Mijoz yuklagan prava/pasport suratlari. Rasm faqat admin cookie bilan ochiladigan manzildan keladi.
+function Documents({ bookingId, docs, back }: { bookingId: string; docs: { id: string; kind: "LICENSE" | "PASSPORT" }[]; back: string }) {
+  if (!docs.length) return <p className="mt-3 flex items-center gap-1.5 text-xs text-dim"><Icon name="id_card" className="!text-[16px]" />Hujjat yuklanmagan</p>;
+  return (
+    <div className="mt-3 rounded-lg border border-line p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-dim"><Icon name="lock" className="!text-[14px]" />Hujjatlar (faqat admin ko&apos;radi)</p>
+        <DeleteDocsButton action={deleteBookingDocuments} id={bookingId} back={back} />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {docs.map((d) => (
+          <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="group block w-36">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/admin/documents/${d.id}`} alt={DOC_LABEL[d.kind]} loading="lazy" className="h-24 w-36 rounded-md border border-line bg-raised object-cover group-hover:border-gold" />
+            <span className="mt-1 flex items-center gap-1 text-xs text-muted group-hover:text-gold">{DOC_LABEL[d.kind]}<Icon name="open_in_new" className="!text-[12px]" /></span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+const DOC_LABEL = { LICENSE: "Haydovchilik guvohnomasi", PASSPORT: "Pasport" } as const;
+
 const fmt = (d: Date) => new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
 
 export default async function AdminBookings({ searchParams }: { searchParams: Promise<{ status?: string; clash?: string }> }) {
@@ -37,7 +60,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
   const monthAgo = new Date(Date.now() - 30 * 86_400_000);
 
   const [bookings, counts, today, month, active] = await Promise.all([
-    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: { select: { brand: true, model: true } } }, orderBy: { createdAt: "desc" }, take: 100 }),
+    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: { select: { brand: true, model: true } }, documents: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } } }, orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.booking.groupBy({ by: ["status"], _count: true }),
     prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
     prisma.booking.count({ where: { createdAt: { gte: monthAgo } } }),
@@ -115,6 +138,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
               </div>
             </div>
             {b.comment && <p className="mt-3 rounded-lg bg-raised p-3 text-sm text-muted">💬 {b.comment}</p>}
+            <Documents bookingId={b.id} docs={b.documents} back={back} />
             {QUICK[b.status].length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 {QUICK[b.status].map((q) => (

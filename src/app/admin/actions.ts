@@ -6,6 +6,7 @@ import type { BookingStatus, CarClass, BodyType, Fuel, CarStatus } from "@prisma
 import { prisma } from "@/lib/db";
 import { findConflict, lockCar } from "@/lib/availability";
 import { sendStatusPush } from "@/lib/push";
+import { removeDocument } from "@/lib/documents";
 import { checkAdminPassword, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
 
@@ -160,4 +161,15 @@ export async function moderateReview(fd: FormData) {
   }
   revalidatePath("/admin/reviews");
   redirect(back.startsWith("/admin/reviews") ? back : "/admin/reviews");
+}
+
+// Mijoz hujjatlari suratini Blob'dan va bazadan o'chiradi (ijara tugagach kerak bo'lmasa)
+export async function deleteBookingDocuments(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const back = String(fd.get("back") ?? "");
+  const docs = await prisma.bookingDocument.findMany({ where: { bookingId: id } });
+  for (const d of docs) await removeDocument(d);
+  revalidatePath("/admin");
+  redirect(back.startsWith("/admin") ? back : "/admin");
 }

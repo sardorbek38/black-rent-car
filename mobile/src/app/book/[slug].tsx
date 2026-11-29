@@ -1,10 +1,11 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { priceText } from "../../components/CarCards";
 import { DateSheet } from "../../components/DateSheet";
+import { DocsPicker, emptyDocs } from "../../components/DocsPicker";
 import { BackHeader } from "../../components/Header";
 import { MapSheet, type Point } from "../../components/MapSheet";
 import { GoldButton, Icon, type IconName } from "../../components/ui";
@@ -57,6 +58,7 @@ export default function Book() {
   const [retPoint, setRetPoint] = useState<Point | null>(null);
   const [mapFor, setMapFor] = useState<"pickup" | "return" | null>(null);
   const [comment, setComment] = useState("");
+  const [docs, setDocs] = useState(emptyDocs);
   const [error, setError] = useState<BookingError | null>(null);
   const [sending, setSending] = useState(false);
   const today = useMemo(() => new Date(), []);
@@ -93,6 +95,7 @@ export default function Book() {
     if (conflict) return setError("busy");
     if (pickup === "DELIVERY" && !address.trim()) return setError("address");
     if (ret === "DELIVERY" && !sameReturn && !retAddress.trim()) return setError("returnAddress");
+    if (Object.values(docs).some((x) => x.state === "uploading")) return Alert.alert(d.form.docWait);
     setError(null);
     setSending(true);
     try {
@@ -109,6 +112,7 @@ export default function Book() {
             ? { returnAddress: address.trim(), returnLat: point?.lat, returnLng: point?.lng }
             : { returnAddress: retAddress.trim(), returnLat: retPoint?.lat, returnLng: retPoint?.lng }
           : {}),
+        documents: Object.values(docs).map((x) => x.id).filter((x): x is string => !!x),
       });
       if (!res.ok) {
         if (res.error === "busy") loadBusy();
@@ -252,6 +256,8 @@ export default function Book() {
               {mapButton(retPoint, () => setMapFor("return"))}
             </Field>
           )}
+
+          <DocsPicker value={docs} onChange={setDocs} d={d} />
 
           <Field label={d.form.comment} extra={d.form.optional}>
             <TextInput

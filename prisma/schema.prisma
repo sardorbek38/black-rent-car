@@ -75,15 +75,15 @@ model Car {
 }
 
 model Booking {
-  id         String        @id @default(cuid())
-  code       String        @unique
-  car        Car           @relation(fields: [carId], references: [id])
+  id         String            @id @default(cuid())
+  code       String            @unique
+  car        Car               @relation(fields: [carId], references: [id])
   carId      String
   name       String
   phone      String
   startAt    DateTime
   endAt      DateTime
-  pickupType PickupType    @default(OFFICE)
+  pickupType PickupType        @default(OFFICE)
   address    String?
   // Xaritada tanlangan yetkazish nuqtasi
   lat        Float?
@@ -96,12 +96,13 @@ model Booking {
   comment    String?
   days       Int
   totalPrice Int?
-  status     BookingStatus @default(NEW)
+  status     BookingStatus     @default(NEW)
   adminNote  String?
-  locale     String        @default("uz")
+  locale     String            @default("uz")
   // Ilovadan kelgan bron uchun Expo push token (status o'zgarsa mijozga bildirishnoma)
   pushToken  String?
-  createdAt  DateTime      @default(now())
+  documents  BookingDocument[]
+  createdAt  DateTime          @default(now())
 
   @@index([phone, createdAt])
   @@index([status, createdAt])
@@ -137,4 +138,29 @@ model Review {
   @@index([carId, status, createdAt])
   @@index([status, createdAt])
   @@index([ipHash, createdAt])
+}
+
+enum DocumentKind {
+  LICENSE
+  PASSPORT
+}
+
+// Mijoz hujjati (haydovchilik guvohnomasi, pasport) surati. Fayl Vercel Blob'da, havola faqat serverda
+// saqlanadi: mijozga ham, saytga ham ko'rsatilmaydi, admin uni /api/admin/documents/[id] orqali ko'radi.
+model BookingDocument {
+  id        String       @id
+  kind      DocumentKind
+  blobUrl   String
+  private   Boolean      @default(false)
+  size      Int
+  mime      String
+  // Bron yuborilmaguncha null; 1 kundan keyin bog'lanmagan fayllar o'chiriladi
+  booking   Booking?     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String?
+  ipHash    String
+  createdAt DateTime     @default(now())
+
+  @@index([bookingId])
+  @@index([ipHash, createdAt])
+  @@index([bookingId, createdAt])
 }

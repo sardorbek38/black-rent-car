@@ -52,6 +52,7 @@ export type BookingInput = {
   comment?: string;
   locale: "uz" | "ru";
   pushToken?: string;
+  documents?: string[];
 };
 
 export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "returnAddress" | "rate" | "server" | "network" | "busy";
@@ -105,5 +106,23 @@ export async function sendReview(input: { slug: string; name: string; rating: nu
     return { ok: false, error: field && ["name", "rating", "text"].includes(field) ? field : "server" };
   } catch {
     return { ok: false, error: "network" };
+  }
+}
+
+/** Prava/pasport suratini yuklaydi. Server faqat ichki id qaytaradi, u bron bilan yuboriladi. */
+export async function uploadDocument(uri: string, kind: "LICENSE" | "PASSPORT"): Promise<string | null> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 60_000);
+  try {
+    const fd = new FormData();
+    fd.append("kind", kind);
+    fd.append("file", { uri, name: "doc.jpg", type: "image/jpeg" } as unknown as Blob);
+    const res = await fetch(API_BASE + "/api/documents", { method: "POST", body: fd, signal: ctrl.signal });
+    const data = (await res.json().catch(() => ({}))) as { id?: string };
+    return res.status === 201 && data.id ? data.id : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

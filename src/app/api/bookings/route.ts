@@ -6,6 +6,7 @@ import { escapeHtml, notifyTelegram } from "@/lib/telegram";
 import { findConflict, lockCar } from "@/lib/availability";
 import { cleanPushToken } from "@/lib/push";
 import { validPoint, yandexLink } from "@/lib/geo";
+import { MAX_DOCS_PER_BOOKING, isDocId } from "@/lib/documents";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,8 @@ type Body = {
   pickupType?: string; address?: string; comment?: string; locale?: string; website?: string; pushToken?: string;
   lat?: number; lng?: number;
   returnType?: string; returnAddress?: string; returnLat?: number; returnLng?: number;
+  // /api/documents qaytargan hujjat id'lari (ixtiyoriy)
+  documents?: unknown;
 };
 
 const mapLink = (p: { lat: number; lng: number } | null) => (p ? ` (<a href="${yandexLink(p.lat, p.lng)}">xaritada</a>)` : "");
@@ -50,6 +53,7 @@ export async function POST(req: Request) {
   const comment = (body.comment ?? "").trim().slice(0, 500) || null;
   const locale = body.locale === "ru" ? "ru" : "uz";
   const pushToken = cleanPushToken(body.pushToken);
+  const docIds = Array.isArray(body.documents) ? [...new Set(body.documents.filter(isDocId))].slice(0, MAX_DOCS_PER_BOOKING) : [];
 
   const car = body.carId ? await prisma.car.findUnique({ where: { id: body.carId } }) : null;
   if (!car || !car.isVisible) return bad("server", 404);
@@ -67,19 +71,30 @@ export async function POST(req: Request) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = `BR-${randomInt(100000, 999999)}`;
       if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue; // kod takrorlansa qayta urinamiz
-      return tx.booking.create({
+      const created = await tx.booking.create({
         data: {
           code, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken,
           lat: point?.lat, lng: point?.lng,
           returnType, retAddress: returnAddress, retLat: returnPoint?.lat, retLng: returnPoint?.lng,
         },
       });
+      // Faqat hali hech bir bronga bog'lanmagan, yaqinda yuklangan hujjatlar
+      if (docIds.length)
+        await tx.bookingDocument.updateMany({
+          where: { id: { in: docIds }, bookingId: null, createdAt: { gte: new Date(Date.now() - 86_400_000) } },
+          data: { bookingId: created.id },
+        });
+      return created;
     }
     return null;
   });
   if (result === "busy") return bad("busy", 409);
   const booking = result;
   if (!booking) return bad("server", 500);
+  const docs = docIds.length ? await prisma.bookingDocument.findMany({ where: { bookingId: booking.id }, select: { kind: true } }) : [];
+  const docLine = docs.length
+    ? `📎 Hujjatlar: ${docs.map((d) => (d.kind === "LICENSE" ? "prava" : "pasport")).join(", ")} (admin panelda)`
+    : "📎 Hujjat yuklanmagan";
 
   const fmt = (d: Date) => new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
   await notifyTelegram(
@@ -92,6 +107,7 @@ export async function POST(req: Request) {
       pickupType === "DELIVERY" ? `📍 Yetkazish: ${escapeHtml(address ?? "")}${mapLink(point)}` : "📍 Ofisdan oladi",
       returnType === "DELIVERY" ? `↩️ Qaytarish: ${escapeHtml(returnAddress ?? "")}${mapLink(returnPoint)}` : returnType === "OFFICE" ? "↩️ Ofisga qaytaradi" : "",
       comment ? `💬 ${escapeHtml(comment)}` : "",
+      docLine,
       `💰 ${total ? `${formatSum(total)} so'm` : "narx belgilanmagan"}`,
       `🌐 Til: ${locale}`,
     ].filter(Boolean).join("\n"),
