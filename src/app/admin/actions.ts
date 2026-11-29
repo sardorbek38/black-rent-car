@@ -107,9 +107,20 @@ export async function saveCar(fd: FormData) {
     await prisma.car.update({ where: { id }, data });
   } else {
     const base = `${data.brand}-${data.model}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-    let slug = base;
-    for (let i = 2; await prisma.car.findUnique({ where: { slug } }); i++) slug = `${base}-${i}`;
-    await prisma.car.create({ data: { ...data, slug } });
+    // newId forma ochilganda bir marta yaratiladi. Tugma ikki marta bosilsa ham
+    // ikkinchi so'rov shu id bilan keladi va yangi mashina yaratilmaydi.
+    const raw = String(fd.get("newId") ?? "");
+    const newId = /^[a-z0-9-]{20,40}$/.test(raw) ? raw : undefined;
+    if (newId && (await prisma.car.findUnique({ where: { id: newId }, select: { id: true } }))) redirect("/admin/cars");
+    let slug = base || "car";
+    for (let i = 2; await prisma.car.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${base || "car"}-${i}`;
+    try {
+      await prisma.car.create({ data: { ...data, slug, ...(newId && { id: newId }) } });
+    } catch (e) {
+      // bir vaqtda kelgan ikkinchi so'rov: mashina allaqachon yaratilgan
+      const dup = (e as { code?: string }).code === "P2002" && newId && (await prisma.car.findUnique({ where: { id: newId }, select: { id: true } }));
+      if (!dup) throw e;
+    }
   }
   revalidatePath("/", "layout");
   redirect("/admin/cars");
