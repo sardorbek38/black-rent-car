@@ -48,6 +48,12 @@ const placeholderPrices: Record<string, [day: number, d3: number, d7: number, de
 };
 
 async function main() {
+  // Faqat bo'sh bazani to'ldiramiz. Aks holda admin o'chirgan mashinalar
+  // har deploy'da qaytib paydo bo'lardi.
+  if ((await prisma.car.count()) > 0) {
+    console.log("Cars already exist, seed skipped");
+    return;
+  }
   for (const [i, c] of cars.entries()) {
     const images = ["main", "front", "rear", "poster"].map((n) => `/cars/${c.slug}/${n}.webp`);
     const data = {

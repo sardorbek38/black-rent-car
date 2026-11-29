@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { AdminShell } from "../../AdminShell";
 import { deleteCar, saveCar } from "../../actions";
+import { DeleteCarButton, ImagesField, SubmitButton } from "../../ui";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,8 @@ export default async function EditCar({ params }: { params: Promise<{ id: string
   const car = isNew ? null : await prisma.car.findUnique({ where: { id } });
   if (!isNew && !car) notFound();
   const v = car;
+  const newId = isNew ? crypto.randomUUID() : "";
+  const uploadEnabled = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
   return (
     <AdminShell active="cars">
@@ -30,6 +33,7 @@ export default async function EditCar({ params }: { params: Promise<{ id: string
 
       <form action={saveCar} className="mt-6 grid gap-6 lg:grid-cols-2">
         <input type="hidden" name="id" value={v?.id ?? ""} />
+        <input type="hidden" name="newId" value={newId} />
         <section className="card space-y-4 p-5">
           <h2 className="font-display font-bold">Asosiy</h2>
           <div className="grid grid-cols-2 gap-3">
@@ -90,22 +94,23 @@ export default async function EditCar({ params }: { params: Promise<{ id: string
             <Field label="Tavsif (o'zbekcha)"><textarea name="descriptionUz" rows={3} defaultValue={v?.descriptionUz} className="field" /></Field>
             <Field label="Описание (русский)"><textarea name="descriptionRu" rows={3} defaultValue={v?.descriptionRu} className="field" /></Field>
           </div>
-          <Field label="Rasmlar (har qatorda bitta manzil, birinchisi asosiy)" hint="Masalan: /cars/byd-han/main.webp yoki https://... Rasm yuklash keyingi versiyada qo'shiladi.">
-            <textarea name="images" rows={4} defaultValue={v?.images.join("\n")} className="field font-mono text-xs" />
-          </Field>
+          <div>
+            <span className="label">Rasmlar</span>
+            <ImagesField initial={v?.images ?? []} slugHint={v?.slug ?? ""} uploadEnabled={uploadEnabled} />
+          </div>
         </section>
 
         <div className="flex flex-wrap gap-3 lg:col-span-2">
-          <button className="btn-gold">Saqlash</button>
+          <SubmitButton pendingText="Saqlanmoqda...">{isNew ? "Mashinani qo'shish" : "Saqlash"}</SubmitButton>
           <Link href="/admin/cars" className="btn-ghost">Bekor qilish</Link>
         </div>
       </form>
 
       {!isNew && (
-        <form action={deleteCar} className="mt-10 border-t border-line pt-6">
-          <input type="hidden" name="id" value={v!.id} />
-          <button className="text-sm text-danger hover:underline">Mashinani o&apos;chirish (bronlari bo&apos;lsa faqat yashiriladi)</button>
-        </form>
+        <div className="mt-10 border-t border-line pt-6">
+          <DeleteCarButton action={deleteCar} id={v!.id} name={`${v!.brand} ${v!.model}`} />
+          <p className="mt-2 text-xs text-dim">Bronlari bor mashina o&apos;chirilmaydi, faqat saytdan yashiriladi (bronlar tarixi saqlanib qoladi).</p>
+        </div>
       )}
     </AdminShell>
   );

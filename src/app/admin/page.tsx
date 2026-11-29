@@ -5,6 +5,7 @@ import { formatSum, prettyPhone } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { AdminShell } from "./AdminShell";
 import { updateBooking } from "./actions";
+import { SubmitButton } from "./ui";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
   const monthAgo = new Date(Date.now() - 30 * 86_400_000);
 
   const [bookings, counts, today, month, active] = await Promise.all([
-    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: true }, orderBy: { createdAt: "desc" }, take: 100 }),
+    prisma.booking.findMany({ where: status ? { status } : {}, include: { car: { select: { brand: true, model: true } } }, orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.booking.groupBy({ by: ["status"], _count: true }),
     prisma.booking.count({ where: { createdAt: { gte: startOfDay } } }),
     prisma.booking.count({ where: { createdAt: { gte: monthAgo } } }),
@@ -111,9 +112,9 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                     <input type="hidden" name="id" value={b.id} />
                     <input type="hidden" name="status" value={q.to} />
                     <input type="hidden" name="back" value={back} />
-                    <button className={q.danger ? "btn-ghost !border-danger/40 !px-4 !py-2 !text-xs !text-danger" : "btn-gold !px-4 !py-2 !text-xs"}>
+                    <SubmitButton className={q.danger ? "btn-ghost !border-danger/40 !px-4 !py-2 !text-xs !text-danger" : "btn-gold !px-4 !py-2 !text-xs"}>
                       <Icon name={q.icon} className="!text-[16px]" />{q.label}
-                    </button>
+                    </SubmitButton>
                   </form>
                 ))}
               </div>
@@ -125,7 +126,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                 {(Object.keys(LABEL) as BookingStatus[]).map((s) => <option key={s} value={s}>{LABEL[s]}</option>)}
               </select>
               <input name="adminNote" defaultValue={b.adminNote ?? ""} placeholder="Admin izohi" className="field !w-auto min-w-0 flex-1 !py-2 text-sm" />
-              <button className="btn-gold !px-5 !py-2 !text-xs">Saqlash</button>
+              <SubmitButton className="btn-gold !px-5 !py-2 !text-xs" pendingText="Saqlanmoqda...">Saqlash</SubmitButton>
             </form>
           </div>
         ))}
