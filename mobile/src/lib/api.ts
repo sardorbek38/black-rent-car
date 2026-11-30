@@ -112,18 +112,22 @@ export async function sendReview(input: { slug: string; name: string; rating: nu
 }
 
 /** Prava/pasport suratini yuklaydi. Server faqat ichki id qaytaradi, u bron bilan yuboriladi. */
-export async function uploadDocument(uri: string, kind: "LICENSE" | "PASSPORT"): Promise<string | null> {
+/** Hujjat suratini yuklaydi. Xato bo'lsa sababi qaytadi (foydalanuvchiga qisqa kod sifatida ko'rsatiladi). */
+export type UploadResult = { id: string } | { error: string };
+export async function uploadDocument(uri: string, kind: "LICENSE" | "PASSPORT"): Promise<UploadResult> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 60_000);
   try {
     const fd = new FormData();
     fd.append("kind", kind);
-    fd.append("file", { uri, name: "doc.jpg", type: "image/jpeg" } as unknown as Blob);
-    const res = await fetch(API_BASE + "/api/documents", { method: "POST", body: fd, signal: ctrl.signal });
-    const data = (await res.json().catch(() => ({}))) as { id?: string };
-    return res.status === 201 && data.id ? data.id : null;
-  } catch {
-    return null;
+    const type = /\.png$/i.test(uri) ? "image/png" : "image/jpeg";
+    fd.append("file", { uri, name: type === "image/png" ? "doc.png" : "doc.jpg", type } as unknown as Blob);
+    const res = await fetch(API_BASE + "/api/documents", { method: "POST", body: fd, signal: ctrl.signal, headers: { Accept: "application/json" } });
+    const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+    if (res.status === 201 && data.id) return { id: data.id };
+    return { error: `${data.error ?? "http"}-${res.status}` };
+  } catch (e) {
+    return { error: (e as Error)?.name === "AbortError" ? "timeout" : "network" };
   } finally {
     clearTimeout(timer);
   }
@@ -187,6 +191,16 @@ export async function attachCustomerDoc(creds: CustomerCreds, docId: string): Pr
 
 export async function deleteCustomer(creds: CustomerCreds) {
   try { await getJson("/api/customer", { method: "DELETE", headers: credHeaders(creds) }); } catch {}
+}
+
+/** Hozir band mashinalar: slug -> qachongacha band (ISO). null = aniqlab bo'lmadi */
+export async function fetchBusyUntil(): Promise<Record<string, string> | null> {
+  try {
+    const { status, data } = await getJson<{ until?: Record<string, string> }>("/api/cars/availability", { cache: "no-store" } as RequestInit);
+    return status === 200 && data.until && typeof data.until === "object" ? data.until : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Tanlangan oraliqda band mashinalar (slug). null = aniqlab bo'lmadi */

@@ -1,36 +1,69 @@
 import { Image } from "expo-image";
 import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { uploadDocument } from "../lib/api";
 import type { Dict } from "../lib/i18n";
 import { c, f, t } from "../lib/theme";
 import { Icon } from "./ui";
 
 export type DocKind = "LICENSE" | "PASSPORT";
-type Slot = { state: "idle" | "uploading" | "done" | "error"; id?: string; uri?: string };
+type Slot = { state: "idle" | "uploading" | "done" | "error"; id?: string; uri?: string; code?: string };
 export type DocsState = Record<DocKind, Slot>;
 export const emptyDocs = (): DocsState => ({ LICENSE: { state: "idle" }, PASSPORT: { state: "idle" } });
 
 // Telefon surati katta bo'ladi: 1800px gacha kichraytirib JPEG qilamiz (matn o'qiladi, yuklash tez)
+// Kichraytirib bo'lmasa (ba'zi Android telefonlar), asl suratni yuboramiz: server JPEG/PNG/WEBP/HEIC qabul qiladi.
 async function shrink(a: ImagePicker.ImagePickerAsset) {
-  const big = Math.max(a.width, a.height) > 1800;
-  const resize = big ? [{ resize: a.width >= a.height ? { width: 1800 } : { height: 1800 } }] : [];
-  const r = await manipulateAsync(a.uri, resize, { compress: 0.8, format: SaveFormat.JPEG });
-  return r.uri;
+  try {
+    const big = Math.max(a.width, a.height) > 1800;
+    const resize = big ? [{ resize: a.width >= a.height ? { width: 1800 } : { height: 1800 } }] : [];
+    const r = await manipulateAsync(a.uri, resize, { compress: 0.8, format: SaveFormat.JPEG });
+    return r.uri;
+  } catch {
+    return a.uri;
+  }
 }
 
 /** Kamera yoki galereyadan bitta rasm. Hujjat uchun 1800px JPEG fayl, avatar uchun 256px base64 (telefonda saqlanadi). */
 export async function pickPhoto(from: "camera" | "gallery", d: Dict, mode: "doc" | "avatar" = "doc"): Promise<string | null> {
-  const perm = from === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted && from === "camera") { Alert.alert(d.form.docNoPerm); return null; }
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.9, allowsEditing: mode === "avatar", aspect: [1, 1] };
+  try {
+    const a = await launch(from, d, mode === "avatar");
+    if (!a) return null;
+    if (mode === "doc") return shrink(a);
+    try {
+      const r = await manipulateAsync(a.uri, [{ resize: { width: 256, height: 256 } }], { compress: 0.7, format: SaveFormat.JPEG, base64: true });
+      return r.base64 ? `data:image/jpeg;base64,${r.base64}` : r.uri;
+    } catch {
+      return a.uri;
+    }
+  } catch (e) {
+    Alert.alert(d.form.docFailed, String((e as Error)?.message ?? e).slice(0, 160));
+    return null;
+  }
+}
+
+/** Kamera yoki galereyani ochadi. Ruxsat so'raladi; berilmasa sozlamalarga yo'l ko'rsatiladi. */
+async function launch(from: "camera" | "gallery", d: Dict, square: boolean): Promise<ImagePicker.ImagePickerAsset | null> {
+  if (from === "camera") {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert(d.form.docNoPerm, undefined, perm.canAskAgain ? undefined : [{ text: d.form.docCancel, style: "cancel" }, { text: d.account.settings, onPress: () => Linking.openSettings() }]);
+      return null;
+    }
+  }
+  // Android'da tizim galereyasi ruxsatsiz ishlaydi, shuning uchun galereya ruxsatini so'ramaymiz
+  const opts: ImagePicker.ImagePickerOptions = square
+    ? { mediaTypes: ["images"], quality: 0.9, allowsEditing: true, aspect: [1, 1] }
+    : { mediaTypes: ["images"], quality: 0.9 };
   const res = from === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-  if (res.canceled || !res.assets?.[0]) return null;
-  const a = res.assets[0];
-  if (mode === "doc") return shrink(a);
-  const r = await manipulateAsync(a.uri, [{ resize: { width: 256, height: 256 } }], { compress: 0.7, format: SaveFormat.JPEG, base64: true });
-  return r.base64 ? `data:image/jpeg;base64,${r.base64}` : r.uri;
+  if (!res.canceled && res.assets?.[0]) return res.assets[0];
+  // Android kamera paytida ilovani xotiradan chiqarib yuborishi mumkin: natija keyin shu yerda qaytadi
+  if (Platform.OS === "android") {
+    const pending = await ImagePicker.getPendingResultAsync().catch(() => null);
+    if (pending && "assets" in pending && !pending.canceled && pending.assets?.[0]) return pending.assets[0];
+  }
+  return null;
 }
 
 /** Kamera yoki galereya tanlash oynasi (web'da darhol galereya) */
@@ -48,20 +81,17 @@ export function DocsPicker({ value, onChange, d, bare }: { value: DocsState; onC
   const fd = d.form;
 
   async function take(kind: DocKind, from: "camera" | "gallery") {
-    const perm = from === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted && from === "camera") return Alert.alert(fd.docNoPerm);
-    const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.9, allowsEditing: false };
-    const res = from === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-    if (res.canceled || !res.assets?.[0]) return;
-    const asset = res.assets[0];
-    onChange((p) => ({ ...p, [kind]: { state: "uploading", uri: asset.uri } }));
-    let id: string | null = null;
+    let asset: ImagePicker.ImagePickerAsset | null = null;
     try {
-      id = await uploadDocument(await shrink(asset), kind);
-    } catch {
-      id = null;
+      asset = await launch(from, d, false);
+    } catch (e) {
+      Alert.alert(fd.docFailed, String((e as Error)?.message ?? e).slice(0, 160));
     }
-    onChange((p) => ({ ...p, [kind]: id ? { state: "done", id, uri: asset.uri } : { state: "error", uri: asset.uri } }));
+    if (!asset) return;
+    const uri = asset.uri;
+    onChange((p) => ({ ...p, [kind]: { state: "uploading", uri } }));
+    const r = await uploadDocument(await shrink(asset), kind).catch(() => ({ error: "app" }));
+    onChange((p) => ({ ...p, [kind]: "id" in r ? { state: "done", id: r.id, uri } : { state: "error", uri, code: r.error } }));
   }
 
   function choose(kind: DocKind) {
@@ -99,7 +129,7 @@ export function DocsPicker({ value, onChange, d, bare }: { value: DocsState; onC
                   </Text>
                 </View>
               </Pressable>
-              {sl.state === "error" ? <Text style={s.err}>{fd.docFailed}</Text> : null}
+              {sl.state === "error" ? <Text style={s.err}>{fd.docFailed}{sl.code ? ` (${sl.code})` : ""}</Text> : null}
               {sl.state === "done" ? (
                 <Pressable onPress={() => onChange((p) => ({ ...p, [kind]: { state: "idle" } }))} hitSlop={8}>
                   <Text style={[t.labelSm, { color: c.outline }]}>{fd.docRemove}</Text>

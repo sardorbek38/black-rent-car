@@ -48,7 +48,8 @@ type Ctx = {
   creds: CustomerCreds | null;
   info: CustomerInfo | null;
   /** Hujjat suratini profilga yuklaydi. false = xato (internet yoki profil to'ldirilmagan) */
-  uploadProfileDoc: (kind: "LICENSE" | "PASSPORT", uri: string) => Promise<boolean>;
+  /** null = muvaffaqiyatli, aks holda xato kodi */
+  uploadProfileDoc: (kind: "LICENSE" | "PASSPORT", uri: string) => Promise<string | null>;
   refreshInfo: () => Promise<void>;
 };
 
@@ -136,13 +137,13 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const uploadProfileDoc = useCallback(async (kind: "LICENSE" | "PASSPORT", uri: string) => {
     const creds = extraRef.current.creds ?? (await ensureCustomer(profileRef.current));
-    if (!creds) return false;
-    const docId = await uploadDocument(uri, kind);
-    if (!docId) return false;
-    const info = await attachCustomerDoc(creds, docId);
-    if (!info) return false;
+    if (!creds) return "profile";
+    const up = await uploadDocument(uri, kind);
+    if ("error" in up) return up.error;
+    const info = await attachCustomerDoc(creds, up.id);
+    if (!info) return "attach";
     updateExtra({ info });
-    return true;
+    return null;
   }, [ensureCustomer, updateExtra]);
 
   const toggleFavorite = useCallback((slug: string) => {
