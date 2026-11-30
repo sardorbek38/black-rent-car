@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { API_BASE } from "./site";
 import { parseBusy, type BusyJson, type BusyRange } from "./busy";
 import type { Car } from "./types";
@@ -112,25 +113,37 @@ export async function sendReview(input: { slug: string; name: string; rating: nu
 }
 
 /** Prava/pasport suratini yuklaydi. Server faqat ichki id qaytaradi, u bron bilan yuboriladi. */
-/** Hujjat suratini yuklaydi. Xato bo'lsa sababi qaytadi (foydalanuvchiga qisqa kod sifatida ko'rsatiladi). */
+/** Hujjat suratini yuklaydi. Xato bo'lsa sababi qaytadi (foydalanuvchiga qisqa kod sifatida ko'rsatiladi).
+ * Diqqat: Expo SDK 58'dagi global fetch (expo/fetch) FormData ichidagi {uri} faylni qo'llamaydi va xato beradi,
+ * shuning uchun telefonda React Native'ning XMLHttpRequest'i ishlatiladi (u {uri} faylni o'zi o'qib yuboradi). */
 export type UploadResult = { id: string } | { error: string };
 export async function uploadDocument(uri: string, kind: "LICENSE" | "PASSPORT"): Promise<UploadResult> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 60_000);
-  try {
-    const fd = new FormData();
-    fd.append("kind", kind);
-    const type = /\.png$/i.test(uri) ? "image/png" : "image/jpeg";
+  const fd = new FormData();
+  fd.append("kind", kind);
+  const type = /\.png$/i.test(uri) ? "image/png" : "image/jpeg";
+  if (Platform.OS === "web") {
+    try { fd.append("file", await (await fetch(uri)).blob(), "doc.jpg"); } catch { return { error: "read" }; }
+  } else {
     fd.append("file", { uri, name: type === "image/png" ? "doc.png" : "doc.jpg", type } as unknown as Blob);
-    const res = await fetch(API_BASE + "/api/documents", { method: "POST", body: fd, signal: ctrl.signal, headers: { Accept: "application/json" } });
-    const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-    if (res.status === 201 && data.id) return { id: data.id };
-    return { error: `${data.error ?? "http"}-${res.status}` };
-  } catch (e) {
-    return { error: (e as Error)?.name === "AbortError" ? "timeout" : "network" };
-  } finally {
-    clearTimeout(timer);
   }
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", API_BASE + "/api/documents");
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.timeout = 60_000;
+    xhr.onload = () => {
+      let data: { id?: string; error?: string } = {};
+      try { data = JSON.parse(xhr.responseText); } catch {}
+      resolve(xhr.status === 201 && data.id ? { id: data.id } : { error: `${data.error ?? "http"}-${xhr.status}` });
+    };
+    xhr.onerror = () => resolve({ error: "network" });
+    xhr.ontimeout = () => resolve({ error: "timeout" });
+    try {
+      xhr.send(fd);
+    } catch {
+      resolve({ error: "send" });
+    }
+  });
 }
 
 export type BookingStatus = "NEW" | "CONFIRMED" | "ACTIVE" | "DONE" | "CANCELLED";
