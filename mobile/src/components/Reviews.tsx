@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { fetchReviews, sendReview, type ReviewError, type Reviews as Data } from "../lib/api";
-import type { Dict, Locale } from "../lib/i18n";
+import { apiLocale, type Dict, type Locale } from "../lib/i18n";
 import { c, f, t } from "../lib/theme";
-import { GoldButton, Icon } from "./ui";
+import { GoldButton, Icon, SectionTitle, Skeleton } from "./ui";
 
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
   return (
@@ -19,6 +19,7 @@ export function Stars({ value, size = 16 }: { value: number; size?: number }) {
 export function Reviews({ slug, locale, d }: { slug: string; locale: Locale; d: Dict }) {
   const r = d.reviews;
   const [data, setData] = useState<Data | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [rating, setRating] = useState(0);
@@ -26,7 +27,7 @@ export function Reviews({ slug, locale, d }: { slug: string; locale: Locale; d: 
   const [error, setError] = useState<ReviewError | null>(null);
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
 
-  useEffect(() => { fetchReviews(slug).then(setData); }, [slug]);
+  useEffect(() => { fetchReviews(slug).then((x) => { setData(x); setLoaded(true); }); }, [slug]);
 
   const submit = async () => {
     if (name.trim().length < 2) return setError("name");
@@ -34,18 +35,18 @@ export function Reviews({ slug, locale, d }: { slug: string; locale: Locale; d: 
     if (text.trim().length < 5) return setError("text");
     setError(null);
     setState("sending");
-    const res = await sendReview({ slug, name: name.trim(), rating, text: text.trim(), locale });
+    const res = await sendReview({ slug, name: name.trim(), rating, text: text.trim(), locale: apiLocale(locale) });
     if (res.ok) return setState("done");
     setError(res.error);
     setState("idle");
   };
 
-  const dateFmt = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "uz-UZ", { day: "numeric", month: "long", year: "numeric" });
+  const dateFmt = new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "uz-UZ", { day: "numeric", month: "long", year: "numeric" });
 
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <Text style={t.headlineSm}>{r.title}</Text>
+        <View style={{ flexShrink: 1 }}><SectionTitle title={r.title} /></View>
         {data?.average ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Text style={[t.headlineSm, { fontFamily: f.display }]}>{data.average.toFixed(1)}</Text>
@@ -55,6 +56,13 @@ export function Reviews({ slug, locale, d }: { slug: string; locale: Locale; d: 
         ) : null}
       </View>
 
+      {!loaded ? (
+        <View style={[s.card, { gap: 10 }]}>
+          <Skeleton width="45%" height={14} />
+          <Skeleton height={12} />
+          <Skeleton width="70%" height={12} />
+        </View>
+      ) : null}
       {data && data.reviews.length === 0 ? <Text style={t.bodySm}>{r.empty}</Text> : null}
       {data?.reviews.slice(0, 10).map((x) => (
         <View key={x.id} style={s.card}>

@@ -87,7 +87,8 @@ export default function Done() {
       </View>
 
       <View style={{ gap: 10 }}>
-        <GoldButton label={d.done.home} iconRight="arrow-forward" height={52} onPress={() => router.dismissTo("/")} />
+        <GoldButton label={d.done.myBookings} icon="event-note" height={52} onPress={() => router.dismissTo("/bookings")} />
+        <DarkButton label={d.done.home} icon="home" onPress={() => router.dismissTo("/")} />
         <DarkButton label={d.common.callFull} icon="call" onPress={() => Linking.openURL(site.phoneHref)} />
       </View>
     </ScrollView>

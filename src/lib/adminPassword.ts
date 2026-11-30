@@ -44,3 +44,36 @@ export async function resetAdminPassword(): Promise<ResetResult> {
   await prisma.setting.upsert({ where: { key: HASH_KEY }, create: { key: HASH_KEY, value: hash(pw) }, update: { value: hash(pw) } });
   return "sent";
 }
+
+// Parolni terib topishdan himoya: bitta IP'dan 15 daqiqada 10 ta xato urinishdan keyin kirish vaqtincha yopiladi.
+const FAIL_WINDOW_MS = 15 * 60_000;
+const MAX_FAILS = 10;
+const failKey = (ipHash: string) => `loginFail:${ipHash}`;
+
+function parseFails(v: string | undefined) {
+  const [count, since] = (v ?? "").split(":").map(Number);
+  if (!count || !since || Date.now() - since > FAIL_WINDOW_MS) return null;
+  return { count, since };
+}
+
+export async function loginLocked(ipHash: string) {
+  const row = await prisma.setting.findUnique({ where: { key: failKey(ipHash) } });
+  const f = parseFails(row?.value);
+  return !!f && f.count >= MAX_FAILS;
+}
+
+export async function recordLoginFail(ipHash: string) {
+  const key = failKey(ipHash);
+  const row = await prisma.setting.findUnique({ where: { key } });
+  const f = parseFails(row?.value);
+  const value = f ? `${f.count + 1}:${f.since}` : `1:${Date.now()}`;
+  await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  if (f && f.count + 1 === MAX_FAILS)
+    await notifyTelegram("⚠️ <b>Admin panelga parolni terib kirishga urinish</b>\n\nBir manzildan 10 marta noto'g'ri parol kiritildi. Kirish 15 daqiqaga yopildi.").catch(() => {});
+}
+
+export async function clearLoginFails(ipHash: string) {
+  await prisma.setting.deleteMany({ where: { key: failKey(ipHash) } });
+  // eski yozuvlarni ham tozalab turamiz
+  await prisma.setting.deleteMany({ where: { key: { startsWith: "loginFail:" }, updatedAt: { lt: new Date(Date.now() - FAIL_WINDOW_MS) } } });
+}

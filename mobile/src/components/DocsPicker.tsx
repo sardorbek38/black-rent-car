@@ -20,7 +20,31 @@ async function shrink(a: ImagePicker.ImagePickerAsset) {
   return r.uri;
 }
 
-export function DocsPicker({ value, onChange, d }: { value: DocsState; onChange: (fn: (p: DocsState) => DocsState) => void; d: Dict }) {
+/** Kamera yoki galereyadan bitta rasm. Hujjat uchun 1800px JPEG fayl, avatar uchun 256px base64 (telefonda saqlanadi). */
+export async function pickPhoto(from: "camera" | "gallery", d: Dict, mode: "doc" | "avatar" = "doc"): Promise<string | null> {
+  const perm = from === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!perm.granted && from === "camera") { Alert.alert(d.form.docNoPerm); return null; }
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.9, allowsEditing: mode === "avatar", aspect: [1, 1] };
+  const res = from === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (res.canceled || !res.assets?.[0]) return null;
+  const a = res.assets[0];
+  if (mode === "doc") return shrink(a);
+  const r = await manipulateAsync(a.uri, [{ resize: { width: 256, height: 256 } }], { compress: 0.7, format: SaveFormat.JPEG, base64: true });
+  return r.base64 ? `data:image/jpeg;base64,${r.base64}` : r.uri;
+}
+
+/** Kamera yoki galereya tanlash oynasi (web'da darhol galereya) */
+export function askSource(title: string, d: Dict, cb: (from: "camera" | "gallery") => void) {
+  if (Platform.OS === "web") return cb("gallery");
+  Alert.alert(title, undefined, [
+    { text: d.form.docCamera, onPress: () => cb("camera") },
+    { text: d.form.docGallery, onPress: () => cb("gallery") },
+    { text: d.form.docCancel, style: "cancel" },
+  ]);
+}
+
+/** bare: sarlavhasiz (bron formasida bo'lim sarlavhasi bor) */
+export function DocsPicker({ value, onChange, d, bare }: { value: DocsState; onChange: (fn: (p: DocsState) => DocsState) => void; d: Dict; bare?: boolean }) {
   const fd = d.form;
 
   async function take(kind: DocKind, from: "camera" | "gallery") {
@@ -51,9 +75,9 @@ export function DocsPicker({ value, onChange, d }: { value: DocsState; onChange:
 
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Text style={s.label}>{fd.docsTitle}</Text>
-        <Text style={[t.labelSm, { color: c.outline }]}>{fd.optional}</Text>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", display: bare ? "none" : "flex" }}>
+        {bare ? null : <Text style={s.label}>{fd.docsTitle}</Text>}
+        {bare ? null : <Text style={[t.labelSm, { color: c.outline }]}>{fd.optional}</Text>}
       </View>
       <Text style={t.bodySm}>{fd.docsHint}</Text>
       <View style={{ flexDirection: "row", gap: 10 }}>
@@ -95,7 +119,7 @@ export function DocsPicker({ value, onChange, d }: { value: DocsState; onChange:
 
 const s = StyleSheet.create({
   label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", letterSpacing: 0.9 },
-  box: { height: 118, borderRadius: 12, overflow: "hidden", backgroundColor: c.low, borderWidth: 1, borderStyle: "dashed", borderColor: c.high, alignItems: "center", justifyContent: "center" },
+  box: { height: 118, borderRadius: 12, overflow: "hidden", backgroundColor: c.container, borderWidth: 1, borderStyle: "dashed", borderColor: c.high, alignItems: "center", justifyContent: "center" },
   badge: { alignItems: "center", gap: 3, backgroundColor: "rgba(10,10,10,0.7)", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   err: { fontFamily: f.body, fontSize: 12, color: c.error },
 });

@@ -1,12 +1,13 @@
 import { LinearGradient } from "expo-linear-gradient";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { BrandHeader } from "../../components/Header";
-import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { Dot, Icon, IconCircle, type IconName } from "../../components/ui";
-import { site } from "../../lib/site";
-import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { BackHeader } from "../components/Header";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Dot, Icon, IconCircle, type IconName } from "../components/ui";
+import { site, telegramHref, whatsappHref } from "../lib/site";
+import { apiLocale } from "../lib/i18n";
+import { useStore } from "../lib/store";
+import { c, f, t } from "../lib/theme";
 
 function Item({ icon, label, value, sub, action }: { icon: IconName; label: string; value: string; sub?: string; action?: ReactNode }) {
   return (
@@ -42,13 +43,29 @@ function SmallBtn({ label, icon, onPress, gold }: { label?: string; icon: IconNa
   );
 }
 
-export default function Contacts() {
+function Faq({ q, a }: { q: string; a: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Pressable onPress={() => setOpen((v) => !v)} style={s.faq}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <Text style={[t.labelLg, { flex: 1 }]}>{q}</Text>
+        <Icon name={open ? "expand-less" : "expand-more"} size={22} />
+      </View>
+      {open ? <Text style={[t.bodySm, { lineHeight: 20 }]}>{a}</Text> : null}
+    </Pressable>
+  );
+}
+
+// Yordam va qo'llab-quvvatlash: aloqa, ko'p beriladigan savollar, ijara shartlari
+export default function Support() {
   const { t: d, locale } = useStore();
+  const insets = useSafeAreaInsets();
   const call = () => Linking.openURL(site.phoneHref);
+  const web = (path: string) => Linking.openURL(`${site.website}/${apiLocale(locale)}/${path}`).catch(() => {});
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <BrandHeader />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: TAB_BAR_SPACE }}>
+      <BackHeader title={d.account.support} />
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: insets.bottom + 32 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ flex: 1 }}>
             <Text style={t.headlineLgMobile}>{d.contacts.title}</Text>
@@ -67,14 +84,30 @@ export default function Contacts() {
             <Text style={s.mini}>{d.contacts.fast}</Text>
           </View>
           <Item icon="call" label={d.contacts.phone} value={site.phone} action={<SmallBtn gold icon="phone-forwarded" onPress={call} />} />
-          {site.telegram ? (
-            <Item icon="send" label={d.contacts.telegram} value={`@${site.telegram}`} sub={d.contacts.telegramSub}
-              action={<SmallBtn label={d.contacts.write} icon="arrow-outward" onPress={() => Linking.openURL(`https://t.me/${site.telegram}`)} />} />
-          ) : null}
+          <Item icon="send" label={d.contacts.telegram} value={site.telegram ? `@${site.telegram}` : site.phone} sub={d.contacts.telegramSub}
+            action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(telegramHref).catch(() => {})} />} />
+          <Item icon="chat" label={d.contacts.whatsapp} value={site.phone} sub={d.contacts.whatsappSub}
+            action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(whatsappHref).catch(() => {})} />} />
           <Item icon="photo-camera" label={d.contacts.instagram} value={`@${site.instagram}`}
             action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(site.instagramHref)} />} />
           <Item icon="language" label={d.contacts.website} value={site.website.replace("https://", "")}
             action={<SmallBtn icon="arrow-outward" onPress={() => Linking.openURL(site.website)} />} />
+        </View>
+
+        {/* Ko'p beriladigan savollar */}
+        <View style={s.card}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 }}>
+            <Icon name="help-outline" size={20} />
+            <Text style={t.headlineSm}>{d.account.faq}</Text>
+          </View>
+          {d.faq.map((x) => <Faq key={x.q} q={x.q} a={x.a} />)}
+          <Pressable onPress={() => web("terms")} style={s.faq}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Icon name="description" size={20} />
+              <Text style={[t.labelLg, { flex: 1 }]}>{d.account.terms}</Text>
+              <Icon name="arrow-outward" size={18} />
+            </View>
+          </Pressable>
         </View>
 
         {/* Ish tartibi */}
@@ -119,7 +152,7 @@ export default function Contacts() {
           </View>
         </LinearGradient>
 
-        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`${site.website}/${locale}/privacy`)} style={{ alignSelf: "center", padding: 8 }}>
+        <Pressable accessibilityRole="link" onPress={() => web("privacy")} style={{ alignSelf: "center", padding: 8 }}>
           <Text style={[t.bodySm, { textDecorationLine: "underline" }]}>{d.contacts.privacy}</Text>
         </Pressable>
       </ScrollView>
@@ -128,7 +161,8 @@ export default function Contacts() {
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: c.low, borderRadius: 16, padding: 16, gap: 12 },
+  card: { backgroundColor: c.low, borderRadius: 18, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline },
+  faq: { backgroundColor: c.container, borderRadius: 12, padding: 14, gap: 8 },
   mini: { ...t.labelSm, color: c.onVariant, backgroundColor: c.container, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   item: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, backgroundColor: c.container, borderRadius: 12, padding: 14 },
   smallBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 8, minWidth: 36, justifyContent: "center" },

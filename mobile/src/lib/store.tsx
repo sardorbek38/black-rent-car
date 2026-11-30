@@ -16,6 +16,9 @@ type Store = {
   loading: boolean;
   offline: boolean;
   refresh: () => Promise<void>;
+  /** Bosh sahifadagi "Qachon kerak?" vidjetida tanlangan sanalar: katalog filtri va bron formasi shundan oladi */
+  range: { start: Date; end: Date } | null;
+  setRange: (r: { start: Date; end: Date } | null) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -25,6 +28,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [cars, setCars] = useState<Car[]>(fallbackCars);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
+  const [range, setRange] = useState<{ start: Date; end: Date } | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -44,7 +48,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const [lang, cached] = await Promise.all([AsyncStorage.getItem(LANG_KEY), AsyncStorage.getItem(CARS_KEY)]);
-        if (lang === "uz" || lang === "ru") setLocaleState(lang);
+        if (lang === "uz" || lang === "ru" || lang === "en") setLocaleState(lang);
         if (cached) setCars(JSON.parse(cached));
       } catch {}
       refresh();
@@ -56,7 +60,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(LANG_KEY, l).catch(() => {});
   }, []);
 
-  const value = useMemo(() => ({ locale, t: dicts[locale], setLocale, cars, loading, offline, refresh }), [locale, setLocale, cars, loading, offline, refresh]);
+  const value = useMemo(
+    () => ({ locale, t: dicts[locale], setLocale, cars, loading, offline, refresh, range, setRange }),
+    [locale, setLocale, cars, loading, offline, refresh, range],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -6,13 +6,15 @@ import { c, f } from "../lib/theme";
 // Mahalliy sana tanlagich: 30 kunlik kunlar qatori + soatlar qatori.
 // Tizim kalendari o'rniga: tezroq, bir xil ko'rinadi va qo'shimcha kutubxona kerak emas.
 
-const WEEK = {
+export const WEEK = {
   uz: ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"],
   ru: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"],
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
 };
-const MONTH = {
+export const MONTH = {
   uz: ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"],
   ru: ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
 };
 const DAY_W = 60;
 const HOUR_W = 66;

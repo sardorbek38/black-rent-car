@@ -1,13 +1,13 @@
 "use server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { BookingStatus, CarClass, BodyType, Fuel, CarStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { findConflict, lockCar } from "@/lib/availability";
 import { sendStatusPush } from "@/lib/push";
-import { removeDocument } from "@/lib/documents";
-import { checkAdminPassword, resetAdminPassword } from "@/lib/adminPassword";
+import { hashIp, removeDocument } from "@/lib/documents";
+import { checkAdminPassword, clearLoginFails, loginLocked, recordLoginFail, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
 
 async function requireAdmin() {
@@ -16,11 +16,15 @@ async function requireAdmin() {
 }
 
 export async function login(_: { error?: string } | undefined, fd: FormData) {
-  const pw = String(fd.get("password") ?? "");
+  const pw = String(fd.get("password") ?? "").slice(0, 200);
+  const ip = hashIp({ headers: await headers() });
+  if (await loginLocked(ip)) return { error: "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring" };
   if (!(await checkAdminPassword(pw))) {
+    await recordLoginFail(ip);
     await new Promise((r) => setTimeout(r, 800));
     return { error: "Parol noto'g'ri" };
   }
+  await clearLoginFails(ip).catch(() => {});
   (await cookies()).set(ADMIN_COOKIE, await createToken(), cookieOptions);
   redirect("/admin");
 }
@@ -161,6 +165,19 @@ export async function moderateReview(fd: FormData) {
   }
   revalidatePath("/admin/reviews");
   redirect(back.startsWith("/admin/reviews") ? back : "/admin/reviews");
+}
+
+// Ilova profilidagi hujjatlarni tasdiqlash yoki rad etish
+export async function verifyCustomer(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const op = String(fd.get("op"));
+  const back = String(fd.get("back") ?? "");
+  const note = String(fd.get("adminNote") ?? "").trim().slice(0, 300) || null;
+  if (op === "VERIFIED" || op === "REJECTED")
+    await prisma.customer.update({ where: { id }, data: { status: op, adminNote: op === "REJECTED" ? note : null } }).catch(() => {});
+  revalidatePath("/admin/customers");
+  redirect(back.startsWith("/admin") ? back : "/admin/customers");
 }
 
 // Mijoz hujjatlari suratini Blob'dan va bazadan o'chiradi (ijara tugagach kerak bo'lmasa)

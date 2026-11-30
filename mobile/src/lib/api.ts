@@ -53,17 +53,19 @@ export type BookingInput = {
   locale: "uz" | "ru";
   pushToken?: string;
   documents?: string[];
+  customerId?: string;
+  customerKey?: string;
 };
 
 export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "returnAddress" | "rate" | "server" | "network" | "busy";
 
-export async function createBooking(input: BookingInput): Promise<{ ok: true; code: string } | { ok: false; error: BookingError }> {
+export async function createBooking(input: BookingInput): Promise<{ ok: true; code: string; key: string | null } | { ok: false; error: BookingError }> {
   try {
-    const { status, data } = await getJson<{ code?: string; error?: string; field?: string }>("/api/bookings", {
+    const { status, data } = await getJson<{ code?: string; key?: string; error?: string; field?: string }>("/api/bookings", {
       method: "POST",
       body: JSON.stringify({ ...input, website: "" }),
-    });
-    if (status === 201 && data.code) return { ok: true, code: data.code };
+    }, 20_000);
+    if (status === 201 && data.code) return { ok: true, code: data.code, key: typeof data.key === "string" ? data.key : null };
     if (status === 429) return { ok: false, error: "rate" };
     if (status === 409) return { ok: false, error: "busy" };
     const field = data.field as BookingError | undefined;
@@ -124,5 +126,75 @@ export async function uploadDocument(uri: string, kind: "LICENSE" | "PASSPORT"):
     return null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export type BookingStatus = "NEW" | "CONFIRMED" | "ACTIVE" | "DONE" | "CANCELLED";
+export type BookingState = { code: string; status: BookingStatus; startAt: string; endAt: string; days: number; totalPrice: number | null };
+
+/** "Mening bronlarim": telefonda saqlangan bronlarning hozirgi holati. null = internet/server xatosi. */
+export async function fetchMyBookings(items: { code: string; key: string }[]): Promise<BookingState[] | null> {
+  try {
+    const { status, data } = await getJson<{ bookings?: BookingState[] }>("/api/bookings/status", { method: "POST", body: JSON.stringify({ items }) });
+    return status === 200 && Array.isArray(data.bookings) ? data.bookings : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Ilova profili (hujjatlar bir marta yuklanadi) ----------
+export type CustomerCreds = { id: string; key: string };
+export type CustomerStatus = "NONE" | "PENDING" | "VERIFIED" | "REJECTED";
+export type CustomerInfo = { status: CustomerStatus; adminNote: string | null; documents: { kind: "LICENSE" | "PASSPORT"; uploadedAt: string }[] };
+
+const credHeaders = (c: CustomerCreds) => ({ "x-customer-id": c.id, "x-customer-key": c.key });
+const pickInfo = (x: CustomerInfo | undefined): CustomerInfo | null =>
+  x && typeof x.status === "string" ? { status: x.status, adminNote: x.adminNote ?? null, documents: Array.isArray(x.documents) ? x.documents : [] } : null;
+
+/** Profilni serverda yaratadi (creds yo'q bo'lsa) yoki ism/telefonni yangilaydi */
+export async function syncCustomer(creds: CustomerCreds | null, name: string, phone: string): Promise<{ creds: CustomerCreds; info: CustomerInfo | null } | null> {
+  try {
+    const { status, data } = await getJson<{ id?: string; key?: string; customer?: CustomerInfo }>("/api/customer", {
+      method: "POST", body: JSON.stringify({ name, phone }), headers: creds ? credHeaders(creds) : {},
+    });
+    if (status === 201 && data.id && data.key) return { creds: { id: data.id, key: data.key }, info: pickInfo(data.customer) };
+    if (status === 200 && creds) return { creds, info: pickInfo(data.customer) };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** null = internet yo'q; "gone" = profil serverda yo'q (o'chirilgan) */
+export async function fetchCustomer(creds: CustomerCreds): Promise<CustomerInfo | "gone" | null> {
+  try {
+    const { status, data } = await getJson<{ customer?: CustomerInfo }>("/api/customer", { headers: credHeaders(creds), cache: "no-store" } as RequestInit);
+    if (status === 401) return "gone";
+    return status === 200 ? pickInfo(data.customer) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function attachCustomerDoc(creds: CustomerCreds, docId: string): Promise<CustomerInfo | null> {
+  try {
+    const { status, data } = await getJson<{ customer?: CustomerInfo }>("/api/customer/documents", { method: "POST", body: JSON.stringify({ docId }), headers: credHeaders(creds) });
+    return status === 200 ? pickInfo(data.customer) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteCustomer(creds: CustomerCreds) {
+  try { await getJson("/api/customer", { method: "DELETE", headers: credHeaders(creds) }); } catch {}
+}
+
+/** Tanlangan oraliqda band mashinalar (slug). null = aniqlab bo'lmadi */
+export async function fetchBusyCars(start: Date, end: Date): Promise<string[] | null> {
+  try {
+    const { status, data } = await getJson<{ busy?: string[] }>(`/api/cars/availability?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`, { cache: "no-store" } as RequestInit);
+    return status === 200 && Array.isArray(data.busy) ? data.busy : null;
+  } catch {
+    return null;
   }
 }
