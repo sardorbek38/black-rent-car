@@ -51,6 +51,7 @@ export default async function AdminCustomers({ searchParams }: { searchParams: P
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display font-bold">{c.name}</span>
                   <span className={`badge ${COLOR[c.status]}`}>{CUSTOMER_LABEL[c.status]}</span>
+                  {c.phoneVerified && <span className="badge bg-emerald-500/10 text-emerald-300" title="Raqam SMS kod bilan tasdiqlangan">Akkaunt</span>}
                 </div>
                 <a href={`tel:${c.phone}`} className="mt-1 block font-semibold text-gold">{prettyPhone(c.phone)}</a>
                 <p className="mt-1 text-xs text-dim">Yangilandi: {fmt(c.updatedAt)} · bronlar: {c._count.bookings}</p>

@@ -1,16 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { attachCustomerDoc, deleteCustomer, fetchCustomer, fetchMyBookings, syncCustomer, uploadDocument, type BookingStatus, type CustomerCreds, type CustomerInfo } from "./api";
+import { endSession, fetchAccountBookings, type AccountBooking, type LoginResult } from "./authApi";
 
-// Mijoz profili SMS'siz va ro'yxatdan o'tishsiz: ism, telefon va bronlar ro'yxati faqat shu telefonda saqlanadi.
+// Mijoz profili ikki xil bo'ladi:
+// - mehmon (akkauntsiz): ism, telefon va bronlar ro'yxati faqat shu telefonda saqlanadi;
+// - akkaunt (raqam SMS kod bilan tasdiqlangan): bronlar va hujjatlar serverda, istalgan telefondan kirib ko'rish mumkin.
 // Bron holati serverdan har bir bronning maxfiy kaliti bilan olinadi (kalitsiz hech kim ko'ra olmaydi).
 const PROFILE_KEY = "brc.profile";
 const BOOKINGS_KEY = "brc.bookings";
 const EXTRA_KEY = "brc.profileExtra"; // avatar, sevimlilar, push sozlamasi, server profili
 const MAX_SAVED = 30;
 
-type Extra = { avatar: string | null; favorites: string[]; pushEnabled: boolean; creds: CustomerCreds | null; info: CustomerInfo | null };
-const emptyExtra: Extra = { avatar: null, favorites: [], pushEnabled: true, creds: null, info: null };
+// account: akkauntga kirilgan bo'lsa tasdiqlangan raqam (9 ta raqam), aks holda null
+type Extra = { avatar: string | null; favorites: string[]; pushEnabled: boolean; creds: CustomerCreds | null; info: CustomerInfo | null; account: string | null };
+const emptyExtra: Extra = { avatar: null, favorites: [], pushEnabled: true, creds: null, info: null, account: null };
 
 export type Profile = { name: string; phone: string }; // phone: 9 ta raqam, +998 siz
 
@@ -51,6 +55,12 @@ type Ctx = {
   /** null = muvaffaqiyatli, aks holda xato kodi */
   uploadProfileDoc: (kind: "LICENSE" | "PASSPORT", uri: string) => Promise<string | null>;
   refreshInfo: () => Promise<void>;
+  /** Akkauntga kirilganmi (raqam SMS bilan tasdiqlangan) */
+  account: string | null;
+  /** SMS kod tasdiqlangach: akkaunt kalitini saqlaydi va akkauntdagi bronlarni yuklaydi */
+  loginWith: (r: LoginResult) => Promise<void>;
+  /** Shu telefondan chiqish: akkaunt, bronlar va hujjatlar serverda saqlanib qoladi */
+  signOut: () => Promise<void>;
 };
 
 const ProfileCtx = createContext<Ctx | null>(null);
@@ -88,6 +98,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
             pushEnabled: v.pushEnabled !== false,
             creds: v.creds && typeof v.creds.id === "string" && typeof v.creds.key === "string" ? v.creds : null,
             info: v.info ?? null,
+            account: typeof v.account === "string" && /^\d{9}$/.test(v.account) ? v.account : null,
           };
           extraRef.current = e;
           setExtra(e);
@@ -106,6 +117,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const persist = useCallback((list: SavedBooking[]) => {
+    latest.current = list;
     setBookings(list);
     AsyncStorage.setItem(BOOKINGS_KEY, JSON.stringify(list)).catch(() => {});
   }, []);
@@ -119,7 +131,9 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [updateExtra]);
 
   const saveProfile = useCallback((p: Profile) => {
-    const v = { name: p.name.trim().slice(0, 80), phone: p.phone.replace(/\D/g, "").slice(0, 9) };
+    // Akkauntga kirilgan bo'lsa raqam o'zgarmaydi (u SMS bilan tasdiqlangan), faqat ism
+    const account = extraRef.current.account;
+    const v = { name: p.name.trim().slice(0, 80), phone: account ?? p.phone.replace(/\D/g, "").slice(0, 9) };
     const changed = v.name !== profileRef.current.name || v.phone !== profileRef.current.phone;
     profileRef.current = v;
     setProfile(v);
@@ -131,7 +145,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     const creds = extraRef.current.creds;
     if (!creds) return;
     const r = await fetchCustomer(creds);
-    if (r === "gone") updateExtra({ creds: null, info: null });
+    if (r === "gone") updateExtra({ creds: null, info: null, account: null });
     else if (r) updateExtra({ info: r });
   }, [updateExtra]);
 
@@ -157,12 +171,31 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     persist([b, ...latest.current.filter((x) => x.code !== b.code)].slice(0, MAX_SAVED));
   }, [persist]);
 
+  /** Akkauntdagi bronlarni shu telefondagi ro'yxatga qo'shadi (boshqa telefondan qilinganlari ham) */
+  const mergeAccount = useCallback((rows: AccountBooking[]) => {
+    const local = new Map(latest.current.map((x) => [x.code, x]));
+    for (const r of rows) {
+      const old = local.get(r.code);
+      local.set(r.code, {
+        code: r.code, key: r.key, slug: r.car.slug, carName: `${r.car.brand} ${r.car.model}`, image: old?.image ?? r.car.image,
+        start: r.startAt, end: r.endAt, days: r.days, total: r.totalPrice, pickup: r.pickupType, address: old?.address || r.address,
+        createdAt: r.createdAt, status: r.status,
+      });
+    }
+    persist([...local.values()].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, MAX_SAVED));
+  }, [persist]);
+
   /** Serverdan holatlarni yangilaydi. false = internet yo'q yoki server javob bermadi. */
   const refreshBookings = useCallback(async () => {
-    const list = latest.current;
-    if (!list.length) return true;
     setRefreshing(true);
     try {
+      const { account, creds } = extraRef.current;
+      if (account && creds) {
+        const fromAccount = await fetchAccountBookings(creds);
+        if (fromAccount) mergeAccount(fromAccount);
+      }
+      const list = latest.current;
+      if (!list.length) return true;
       const fresh = await fetchMyBookings(list.map((x) => ({ code: x.code, key: x.key })));
       if (!fresh) return false;
       const byCode = new Map(fresh.map((x) => [x.code, x]));
@@ -174,7 +207,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     } finally {
       setRefreshing(false);
     }
-  }, [persist]);
+  }, [persist, mergeAccount]);
 
   /** Chiqish: telefondagi hamma narsa va serverdagi profil (hujjatlari bilan) o'chadi. Bronlar bekor qilinmaydi. */
   const clearAll = useCallback(async () => {
@@ -188,13 +221,37 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     if (creds) await deleteCustomer(creds);
   }, []);
 
+  const loginWith = useCallback(async (r: LoginResult) => {
+    const name = r.name || profileRef.current.name;
+    const p = { name, phone: r.phone };
+    profileRef.current = p;
+    setProfile(p);
+    AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(p)).catch(() => {});
+    updateExtra({ creds: r.creds, info: r.info, account: r.phone });
+    const rows = await fetchAccountBookings(r.creds);
+    if (rows) mergeAccount(rows);
+  }, [updateExtra, mergeAccount]);
+
+  /** Akkauntdan chiqish: shu telefondagi ma'lumotlar tozalanadi, serverdagi akkaunt o'chirilmaydi */
+  const signOut = useCallback(async () => {
+    const creds = extraRef.current.creds;
+    profileRef.current = empty;
+    setProfile(empty);
+    setBookings([]);
+    extraRef.current = emptyExtra;
+    setExtra(emptyExtra);
+    await AsyncStorage.multiRemove([PROFILE_KEY, BOOKINGS_KEY, EXTRA_KEY]).catch(() => {});
+    if (creds) await endSession(creds);
+  }, []);
+
   const value = useMemo(
     () => ({
       ready, profile, saveProfile, bookings, addBooking, refreshBookings, refreshing, clearAll,
       avatar: extra.avatar, setAvatar, favorites: extra.favorites, toggleFavorite, pushEnabled: extra.pushEnabled, setPushEnabled,
       creds: extra.creds, info: extra.info, uploadProfileDoc, refreshInfo,
+      account: extra.account, loginWith, signOut,
     }),
-    [ready, profile, saveProfile, bookings, addBooking, refreshBookings, refreshing, clearAll, extra, setAvatar, toggleFavorite, setPushEnabled, uploadProfileDoc, refreshInfo],
+    [ready, profile, saveProfile, bookings, addBooking, refreshBookings, refreshing, clearAll, extra, setAvatar, toggleFavorite, setPushEnabled, uploadProfileDoc, refreshInfo, loginWith, signOut],
   );
   return <ProfileCtx.Provider value={value}>{children}</ProfileCtx.Provider>;
 }

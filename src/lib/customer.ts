@@ -13,8 +13,21 @@ export async function authCustomer(id: unknown, key: unknown) {
   if (typeof id !== "string" || typeof key !== "string" || !ID_RE.test(id) || !KEY_RE.test(key)) return null;
   const c = await prisma.customer.findUnique({ where: { id } });
   if (!c) return null;
-  const a = Buffer.from(c.keyHash), b = Buffer.from(hashKey(key));
-  return a.length === b.length && timingSafeEqual(a, b) ? c : null;
+  const h = hashKey(key);
+  const a = Buffer.from(c.keyHash), b = Buffer.from(h);
+  if (a.length === b.length && timingSafeEqual(a, b)) return c;
+  // Akkauntga SMS kod bilan kirgan qurilmalar: har birining o'z kaliti bor
+  const s = await prisma.customerSession.findUnique({ where: { keyHash: h }, select: { id: true, customerId: true, lastUsedAt: true } });
+  if (!s || s.customerId !== c.id) return null;
+  if (Date.now() - s.lastUsedAt.getTime() > 86_400_000) await prisma.customerSession.update({ where: { id: s.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
+  return c;
+}
+
+/** Yangi qurilma kaliti (akkauntga kirish). Kalit faqat bir marta, javobda qaytadi. */
+export async function newSession(customerId: string) {
+  const key = newCustomerKey();
+  await prisma.customerSession.create({ data: { customerId, keyHash: hashKey(key) } });
+  return key;
 }
 
 export const customerFromHeaders = (req: Request) => authCustomer(req.headers.get("x-customer-id"), req.headers.get("x-customer-key"));
@@ -23,7 +36,7 @@ export const customerFromHeaders = (req: Request) => authCustomer(req.headers.ge
 export async function customerView(id: string) {
   const c = await prisma.customer.findUnique({
     where: { id },
-    select: { id: true, name: true, phone: true, status: true, adminNote: true, documents: { select: { kind: true, createdAt: true } } },
+    select: { id: true, name: true, phone: true, phoneVerified: true, status: true, adminNote: true, documents: { select: { kind: true, createdAt: true } } },
   });
   if (!c) return null;
   return { ...c, documents: c.documents.map((d) => ({ kind: d.kind, uploadedAt: d.createdAt })) };

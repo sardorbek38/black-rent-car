@@ -5,14 +5,15 @@ import { ActiveBookingCard, BookingRow, isActive } from "../../components/Bookin
 import { BrandHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
 import { FadeIn, GoldButton, Icon, IconCircle, SectionTitle } from "../../components/ui";
+import { authText } from "../../lib/authText";
 import { useProfile } from "../../lib/profile";
 import { useStore } from "../../lib/store";
 import { c, t } from "../../lib/theme";
 
 // Bronlarim: faol buyurtmalar (qolgan vaqt, kvitansiya) va yakunlangan ijaralar tarixi
 export default function MyBookings() {
-  const { t: d } = useStore();
-  const { ready, bookings, refreshBookings, refreshing } = useProfile();
+  const { t: d, locale } = useStore();
+  const { ready, bookings, refreshBookings, refreshing, account } = useProfile();
   const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => setFailed(!(await refreshBookings())), [refreshBookings]);
   useFocusEffect(useCallback(() => { if (ready) reload(); }, [ready, reload]));
@@ -46,6 +47,12 @@ export default function MyBookings() {
             <Text style={[t.headlineSm, { textAlign: "center" }]}>{d.profile.noBookings}</Text>
             <Text style={[t.bodySm, { textAlign: "center", maxWidth: 280 }]}>{d.profile.noBookingsText}</Text>
             <GoldButton label={d.profile.pickCar} iconRight="arrow-forward" onPress={() => router.navigate("/cars")} style={{ alignSelf: "stretch", marginTop: 6 }} />
+            {!account ? (
+              <Pressable onPress={() => router.push("/login")} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
+                <Icon name="login" size={16} />
+                <Text style={[t.labelLg, { color: c.primary }]}>{authText(locale).bookingsHint}</Text>
+              </Pressable>
+            ) : null}
           </FadeIn>
         ) : null}
 
