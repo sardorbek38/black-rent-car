@@ -42,6 +42,22 @@ npm run dev               # http://localhost:3000
    (mavjud ma'lumotlar o'zgarmaydi).
 5. Keyingi har bir `main` ga push avtomatik deploy bo'ladi.
 
+## Ilovada akkauntga kirish (SMS kod)
+
+Mijoz ilovada telefon raqamini kiritadi, unga 6 xonali SMS kod keladi. Kirgach bronlari va hujjatlari
+akkauntda saqlanadi: boshqa telefondan kirsa ham hammasi ko'rinadi. Akkaunt bron qilish uchun shart emas.
+
+1. [my.eskiz.uz](https://my.eskiz.uz) da ro'yxatdan o'ting, balansni to'ldiring.
+2. Kabinetda SMS shablonini tasdiqlatib oling (Eskiz faqat tasdiqlangan matnni yuboradi):
+   `Black Rent Car: kirish kodi %d. Uni hech kimga bermang.` va ruscha
+   `Black Rent Car: kod dlya vhoda %d. Nikomu ne soobshayte.` (matn `src/lib/sms.ts` da).
+3. Vercel'ga `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (va kerak bo'lsa `ESKIZ_FROM`) qo'shing, qayta deploy qiling.
+4. Google Play tekshiruvi uchun `OTP_TEST_PHONE` va `OTP_TEST_CODE` bering (shu raqamga SMS ketmaydi, kod doim shu).
+
+Himoya: kod 5 daqiqa amal qiladi, 5 ta noto'g'ri urinishdan keyin yaroqsiz, bir raqamga daqiqasiga 1 ta va
+soatiga 5 ta kod. Bazada kodning o'zi emas, hash'i saqlanadi. Har qurilmaning o'z kaliti bor: bir telefondan
+chiqish boshqasiga ta'sir qilmaydi.
+
 ## Telegram bildirishnoma
 
 1. Telegramda [@BotFather](https://t.me/BotFather) orqali bot yarating va tokenni `TELEGRAM_BOT_TOKEN` ga yozing.

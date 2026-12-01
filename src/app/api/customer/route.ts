@@ -19,7 +19,8 @@ export async function POST(req: Request) {
   const existing = await customerFromHeaders(req);
   if (existing) {
     // Telefon raqami o'zgarsa, admin hujjatlarni qayta tekshirishi kerak emas: hujjat egasi o'sha odam
-    await prisma.customer.update({ where: { id: existing.id }, data: { name, phone } });
+    // Akkauntning (SMS bilan tasdiqlangan) raqami faqat qayta kirish orqali o'zgaradi: bu yerda faqat ism
+    await prisma.customer.update({ where: { id: existing.id }, data: existing.phoneVerified ? { name } : { name, phone } });
     return NextResponse.json({ customer: await customerView(existing.id) });
   }
 
