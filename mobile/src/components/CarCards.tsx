@@ -2,7 +2,8 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { formatSum } from "../lib/format";
+import { busyUntilText, formatSum } from "../lib/format";
+import { useStore } from "../lib/store";
 import { useProfile } from "../lib/profile";
 import type { Dict } from "../lib/i18n";
 import { carImage } from "../lib/images";
@@ -39,11 +40,14 @@ export function Heart({ slug, size = 20, style }: { slug: string; size?: number;
 
 /** Bo'sh / Band belgisi. free: tanlangan sanalar bo'yicha (null = sanasiz, mashina holatiga qaraladi) */
 export function AvailBadge({ car, d, free }: { car: Car; d: Dict; free?: boolean | null }) {
-  const ok = free ?? car.status === "AVAILABLE";
+  const { busyUntil, locale } = useStore();
+  const until = free == null ? busyUntil[car.slug] : undefined;
+  const ok = free ?? (!until && car.status === "AVAILABLE");
+  const label = ok ? d.common.available : until ? busyUntilText(until, locale, d.common.busyUntil) : d.common.busy;
   return (
     <View style={[s.avail, { backgroundColor: ok ? "rgba(16,40,30,0.85)" : "rgba(50,16,16,0.85)" }]}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: ok ? c.green : c.error }} />
-      <Text style={[t.labelSm, { color: ok ? c.green : c.error, fontFamily: f.display, textTransform: "uppercase" }]}>{ok ? d.common.available : d.common.busy}</Text>
+      <Text style={[t.labelSm, { color: ok ? c.green : c.error, fontFamily: f.display, textTransform: until ? "none" : "uppercase" }]}>{label}</Text>
     </View>
   );
 }
@@ -92,12 +96,13 @@ export function CatalogCard({ car, d, free }: { car: Car; d: Dict; free?: boolea
         {/* orqadan oltin yorug'lik */}
         <LinearGradient colors={["transparent", "rgba(232,193,118,0.14)"]} start={{ x: 0.5, y: 0.4 }} end={{ x: 0.5, y: 1 }} style={StyleSheet.absoluteFill} />
         <View style={{ position: "absolute", top: 10, left: 10, right: 10, flexDirection: "row", gap: 6, alignItems: "flex-start" }}>
-          <View style={s.classBadge}>
-            <Icon name={classIcon[car.carClass]} size={13} color={c.onPrimary} />
-            <Text style={[t.labelSm, { fontFamily: f.display, color: c.onPrimary, textTransform: "uppercase" }]}>{d.carClass[car.carClass]}</Text>
+          <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "flex-start" }}>
+            <View style={s.classBadge}>
+              <Icon name={classIcon[car.carClass]} size={13} color={c.onPrimary} />
+              <Text style={[t.labelSm, { fontFamily: f.display, color: c.onPrimary, textTransform: "uppercase" }]}>{d.carClass[car.carClass]}</Text>
+            </View>
+            <AvailBadge car={car} d={d} free={free} />
           </View>
-          <AvailBadge car={car} d={d} free={free} />
-          <View style={{ flex: 1 }} />
           <Heart slug={car.slug} />
         </View>
         {car.year ? <Text style={s.year}>{car.year}</Text> : null}

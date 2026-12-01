@@ -8,7 +8,7 @@ const uz = {
   common: {
     perDay: "so'm/kun", sum: "so'm", priceOnRequest: "Narx so'raladi", tbd: "Aniqlanmoqda",
     book: "Bron qilish", call: "Qo'ng'iroq", callFull: "Qo'ng'iroq qilish", all: "Hammasi",
-    seats: "o'rin", automatic: "Avtomat", manual: "Mexanika", available: "Mavjud", busy: "Band",
+    seats: "o'rin", automatic: "Avtomat", manual: "Mexanika", available: "Mavjud", busy: "Band", busyUntil: "{d}gacha band",
     back: "Orqaga", offline: "Internet yo'q: saqlangan ro'yxat ko'rsatilmoqda", retry: "Qayta urinish",
     yearSuffix: "-yil", share: "Ulashish",
   },
@@ -182,7 +182,7 @@ const ru: Dict = {
   common: {
     perDay: "сум/сутки", sum: "сум", priceOnRequest: "Цена по запросу", tbd: "Уточняется",
     book: "Забронировать", call: "Позвонить", callFull: "Позвонить", all: "Все",
-    seats: "мест", automatic: "Автомат", manual: "Механика", available: "Свободен", busy: "Занят",
+    seats: "мест", automatic: "Автомат", manual: "Механика", available: "Свободен", busy: "Занят", busyUntil: "Занят до {d}",
     back: "Назад", offline: "Нет интернета: показан сохранённый список", retry: "Повторить",
     yearSuffix: " г.", share: "Поделиться",
   },
@@ -354,7 +354,7 @@ const en: Dict = {
   common: {
     perDay: "UZS/day", sum: "UZS", priceOnRequest: "Price on request", tbd: "To be confirmed",
     book: "Book now", call: "Call", callFull: "Call us", all: "All",
-    seats: "seats", automatic: "Automatic", manual: "Manual", available: "Available", busy: "Booked",
+    seats: "seats", automatic: "Automatic", manual: "Manual", available: "Available", busy: "Booked", busyUntil: "Booked until {d}",
     back: "Back", offline: "No internet: showing saved list", retry: "Retry",
     yearSuffix: "", share: "Share",
   },
