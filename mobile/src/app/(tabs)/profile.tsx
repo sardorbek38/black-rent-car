@@ -80,13 +80,13 @@ export default function ProfileScreen() {
   const uploadDoc = (kind: "LICENSE" | "PASSPORT") => {
     if (!hasProfile) return setDocError(d.account.docsNeedProfile);
     askSource(kind === "LICENSE" ? d.form.docLicense : d.form.docPassport, d, async (from) => {
-      const uri = await pickPhoto(from, d, "doc").catch(() => null);
+      const uri = await pickPhoto(from, d, "doc");
       if (!uri) return;
       setDocError(null);
       setUploading(kind);
-      const ok = await uploadProfileDoc(kind, uri);
+      const err = await uploadProfileDoc(kind, uri);
       setUploading(null);
-      if (!ok) setDocError(d.account.docUploadFailed);
+      if (err) setDocError(`${d.account.docUploadFailed} (${err})`);
     });
   };
 

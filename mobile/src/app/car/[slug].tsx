@@ -9,7 +9,7 @@ import { PhotoViewer } from "../../components/PhotoViewer";
 import { BackHeader } from "../../components/Header";
 import { Reviews } from "../../components/Reviews";
 import { DarkButton, FadeIn, Icon, SectionTitle, tap, type IconName } from "../../components/ui";
-import { formatSum } from "../../lib/format";
+import { busyUntilText, formatSum } from "../../lib/format";
 import { carImage } from "../../lib/images";
 import { API_BASE, site, telegramHref } from "../../lib/site";
 import { apiLocale } from "../../lib/i18n";
@@ -18,7 +18,7 @@ import { c, f, t } from "../../lib/theme";
 
 export default function CarScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { t: d, locale, cars } = useStore();
+  const { t: d, locale, cars, busyUntil } = useStore();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
@@ -38,7 +38,9 @@ export default function CarScreen() {
   }
 
   const name = `${car.brand} ${car.model}`;
-  const busy = car.status !== "AVAILABLE";
+  const until = busyUntil[car.slug];
+  const busy = !!until || car.status !== "AVAILABLE";
+  const busyLabel = until ? busyUntilText(until, locale, d.common.busyUntil, true) : d.common.busy;
   const tbd = d.common.tbd;
   const tiles: { icon: IconName; label: string; value: string }[] = [
     { icon: "calendar-today", label: d.car.year, value: car.year ? `${car.year}${d.common.yearSuffix}` : tbd },
@@ -105,7 +107,7 @@ export default function CarScreen() {
               <Text style={s.classChip}>{d.carClass[car.carClass]} {d.car.classSuffix}</Text>
               <View style={s.status}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: busy ? c.error : c.green }} />
-                <Text style={[t.labelSm, { fontFamily: f.display, color: busy ? c.error : c.green, textTransform: "uppercase" }]}>{busy ? d.common.busy : d.common.available}</Text>
+                <Text style={[t.labelSm, { fontFamily: f.display, color: busy ? c.error : c.green, textTransform: until ? "none" : "uppercase" }]}>{busy ? busyLabel : d.common.available}</Text>
               </View>
             </View>
             <Text style={[t.headlineLgMobile, { lineHeight: 32 }]}>

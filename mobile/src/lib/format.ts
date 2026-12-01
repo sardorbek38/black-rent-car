@@ -30,3 +30,21 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export function formatDateTime(d: Date) {
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+const MONTH_FULL = {
+  uz: ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"],
+  ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+};
+
+/** "5-dekabrgacha band" / "Занят до 5 декабря" / "Booked until Dec 5". withTime: soati ham qo'shiladi. */
+export function busyUntilText(until: Date, locale: "uz" | "ru" | "en", template: string, withTime = false) {
+  const day = until.getDate();
+  const m = MONTH_FULL[locale][until.getMonth()];
+  const time = withTime ? `${pad(until.getHours())}:${pad(until.getMinutes())}` : "";
+  let date: string;
+  if (locale === "uz") date = withTime ? `${day}-${m}, ${time} ` : `${day}-${m}`;
+  else if (locale === "ru") date = withTime ? `${day} ${m}, ${time}` : `${day} ${m}`;
+  else date = withTime ? `${m} ${day}, ${time}` : `${m} ${day}`;
+  return template.replace("{d}", date);
+}
