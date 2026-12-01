@@ -47,7 +47,7 @@ export async function POST(req: Request) {
   }
 
   const code = await createOtp(phone, ipHash);
-  const sent = await sendSms(phone, smsText(code, body.locale === "ru" ? "ru" : "uz"));
+  const sent = await sendSms(phone, smsText(code));
   if (!sent) return NextResponse.json({ error: "sms_failed" }, { status: 502 });
   if (Math.random() < 0.05) cleanupOtps().catch(() => {});
   return NextResponse.json({ ok: true, retryIn: OTP_RESEND_MS / 1000 });

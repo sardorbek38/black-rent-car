@@ -48,9 +48,8 @@ Mijoz ilovada telefon raqamini kiritadi, unga 6 xonali SMS kod keladi. Kirgach b
 akkauntda saqlanadi: boshqa telefondan kirsa ham hammasi ko'rinadi. Akkaunt bron qilish uchun shart emas.
 
 1. [my.eskiz.uz](https://my.eskiz.uz) da ro'yxatdan o'ting, balansni to'ldiring.
-2. Kabinetda SMS shablonini tasdiqlatib oling (Eskiz faqat tasdiqlangan matnni yuboradi):
-   `Black Rent Car: kirish kodi %d. Uni hech kimga bermang.` va ruscha
-   `Black Rent Car: kod dlya vhoda %d. Nikomu ne soobshayte.` (matn `src/lib/sms.ts` da).
+2. Kabinetda "Mening matnlarim" bo'limida shu shablonni tasdiqlatib oling (Eskiz faqat tasdiqlangan matnni yuboradi):
+   `Black Rent Car: kirish kodi %d. Uni hech kimga bermang.` (matn `src/lib/sms.ts` da, harfma-harf bir xil bo'lishi kerak).
 3. Vercel'ga `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (va kerak bo'lsa `ESKIZ_FROM`) qo'shing, qayta deploy qiling.
 4. Google Play tekshiruvi uchun `OTP_TEST_PHONE` va `OTP_TEST_CODE` bering (shu raqamga SMS ketmaydi, kod doim shu).
 

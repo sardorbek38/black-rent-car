@@ -10,10 +10,11 @@ const TOKEN_KEY = "eskiz_token";
 
 export const smsEnabled = () => !!(process.env.ESKIZ_EMAIL && process.env.ESKIZ_PASSWORD);
 
-export function smsText(code: string, locale: string) {
-  return locale === "ru"
-    ? `Black Rent Car: kod dlya vhoda ${code}. Nikomu ne soobshayte.`
-    : `Black Rent Car: kirish kodi ${code}. Uni hech kimga bermang.`;
+// Matn Eskiz kabinetida ("Mening matnlarim") tasdiqlangan shablon bilan harfma-harf bir xil bo'lishi shart:
+//   Black Rent Car: kirish kodi %d. Uni hech kimga bermang.
+// Shuning uchun til qaysi bo'lishidan qat'i nazar bitta matn yuboriladi.
+export function smsText(code: string) {
+  return `Black Rent Car: kirish kodi ${code}. Uni hech kimga bermang.`;
 }
 
 async function login(): Promise<string | null> {
