@@ -41,3 +41,8 @@ npx eas-cli@latest build -p android --profile production   # Play Console uchun 
 - Android paket nomi: `uz.blackrentcar.app` (Play Console'ga yuklangandan keyin o'zgartirib bo'lmaydi)
 - Ilova ikonkasi postdagi 320px logodan kattalashtirilgan: toza PNG/SVG logo kerak
 - Telegram username, ofis manzili, narxlar va shartlar hali mijozdan olinmagan
+
+## Akkauntga kirish (sinov)
+
+Ilova profilidagi "Kirish" tugmasi telefon raqami + SMS kod bilan akkauntga kiritadi. Eskiz shartnomasi
+tuzilmaguncha faqat Vercel'dagi `OTP_TEST_PHONE` raqami `OTP_TEST_CODE` kodi bilan kira oladi.
