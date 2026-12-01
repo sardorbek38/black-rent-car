@@ -9,6 +9,7 @@ import { BrandHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
 import { DarkButton, FadeIn, GoldButton, Icon, PressScale, SectionTitle, type IconName } from "../../components/ui";
 import type { CustomerStatus } from "../../lib/api";
+import { authText } from "../../lib/authText";
 import { formatPhoneLocal } from "../../lib/format";
 import type { Locale } from "../../lib/i18n";
 import { carImage } from "../../lib/images";
@@ -41,7 +42,8 @@ function Row({ icon, title, sub, right, onPress, danger }: { icon: IconName; tit
 export default function ProfileScreen() {
   const { t: d, locale, setLocale, cars } = useStore();
   const p = useProfile();
-  const { ready, profile, saveProfile, bookings, avatar, setAvatar, favorites, info, uploadProfileDoc, refreshInfo, pushEnabled, setPushEnabled, clearAll } = p;
+  const { ready, profile, saveProfile, bookings, avatar, setAvatar, favorites, info, uploadProfileDoc, refreshInfo, pushEnabled, setPushEnabled, clearAll, account, signOut } = p;
+  const a = authText(locale);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
@@ -53,7 +55,9 @@ export default function ProfileScreen() {
   useFocusEffect(useCallback(() => { if (ready) refreshInfo(); }, [ready, refreshInfo]));
 
   const hasProfile = profile.name.length > 0 && profile.phone.length === 9;
-  const showForm = editing || (ready && !hasProfile);
+  // Akkauntsiz va profilsiz: avval akkauntga kirish taklif qilinadi (bron uchun shart emas)
+  const showForm = editing;
+  const showLogin = ready && !account;
   const activeCount = bookings.filter(isActive).length;
   const favCars = favorites.map((slug) => cars.find((x) => x.slug === slug)).filter((x): x is NonNullable<typeof x> => !!x);
   const docStatus: CustomerStatus = info?.status ?? "NONE";
@@ -86,13 +90,16 @@ export default function ProfileScreen() {
     });
   };
 
-  const logout = () => {
-    if (Platform.OS === "web") return void clearAll();
-    Alert.alert(d.account.logoutTitle, d.account.logoutText, [
-      { text: d.profile.cancel, style: "cancel" },
-      { text: d.account.logout, style: "destructive", onPress: () => void clearAll() },
-    ]);
+  const ask = (title: string, text: string, ok: string, run: () => void) => {
+    if (Platform.OS === "web") return run();
+    Alert.alert(title, text, [{ text: d.profile.cancel, style: "cancel" }, { text: ok, style: "destructive", onPress: run }]);
   };
+  // Akkauntda: faqat shu telefondan chiqadi. Mehmon: telefondagi va serverdagi profil o'chadi (avvalgidek).
+  const logout = () =>
+    account
+      ? ask(a.signedOutTitle, a.signedOutText, d.account.logout, () => void signOut())
+      : ask(d.account.logoutTitle, d.account.logoutText, d.account.logout, () => void clearAll());
+  const deleteAccount = () => ask(a.deleteTitle, a.deleteText, a.delete, () => void clearAll());
 
   const soon = <Text style={s.soon}>{d.account.soon}</Text>;
   const initials = profile.name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -102,8 +109,22 @@ export default function ProfileScreen() {
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <BrandHeader />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+        {/* Akkauntga kirish taklifi */}
+        {showLogin ? (
+          <FadeIn style={s.loginCard}>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+              <View style={s.loginIcon}><Icon name="account-circle" size={28} /></View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[t.headlineSm, { fontFamily: f.display }]}>{a.cardTitle}</Text>
+                <Text style={[t.bodySm, { fontSize: 12 }]}>{a.cardText}</Text>
+              </View>
+            </View>
+            <GoldButton label={a.cardBtn} icon="login" onPress={() => router.push("/login")} />
+          </FadeIn>
+        ) : null}
+
         {/* Shaxsiy ma'lumotlar */}
-        <FadeIn style={s.headCard}>
+        {hasProfile || showForm ? <FadeIn style={s.headCard}>
           {showForm ? (
             <View style={{ gap: 12 }}>
               <Text style={[t.headlineSm, { fontFamily: f.display }]}>{d.profile.title}</Text>
@@ -113,15 +134,17 @@ export default function ProfileScreen() {
                 <TextInput value={name} onChangeText={(v) => { setName(v); if (err === "name") setErr(null); }} placeholder={d.form.namePh} placeholderTextColor={c.outline} style={s.text} autoComplete="name" textContentType="name" maxLength={80} />
               </View>
               {err === "name" ? <Text style={s.err}>{d.profile.errName}</Text> : null}
-              <View style={[s.input, err === "phone" && s.inputErr]}>
+              <View style={[s.input, err === "phone" && s.inputErr, !!account && { opacity: 0.6 }]}>
                 <Text style={[t.labelMd, { fontFamily: f.display, color: c.primary }]}>+998</Text>
                 <TextInput
+                  editable={!account}
                   value={formatPhoneLocal(phone)}
                   onChangeText={(v) => { setPhone(v.replace(/\D/g, "").replace(/^998(?=\d{9})/, "").slice(0, 9)); if (err === "phone") setErr(null); }}
                   placeholder="90 123 45 67" placeholderTextColor={c.outline} keyboardType="phone-pad" style={s.text} autoComplete="tel" textContentType="telephoneNumber"
                 />
               </View>
               {err === "phone" ? <Text style={s.err}>{d.profile.errPhone}</Text> : null}
+              {account ? <Text style={[t.labelSm, { color: c.outline, letterSpacing: 0.2 }]}>{a.phoneLocked}</Text> : null}
               <View style={{ flexDirection: "row", gap: 10 }}>
                 {editing && hasProfile ? <DarkButton label={d.profile.cancel} onPress={() => { setEditing(false); setErr(null); setName(profile.name); setPhone(profile.phone); }} style={{ flex: 1 }} /> : null}
                 <GoldButton label={d.profile.save} icon="check" onPress={save} style={{ flex: 1 }} />
@@ -135,7 +158,10 @@ export default function ProfileScreen() {
               </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[t.headlineSm, { fontFamily: f.display }]} numberOfLines={1}>{profile.name || d.profile.guest}</Text>
-                <Text style={t.bodySm}>+998 {formatPhoneLocal(profile.phone)}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Text style={t.bodySm}>+998 {formatPhoneLocal(profile.phone)}</Text>
+                  {account ? <Icon name="verified-user" size={14} color={c.green} /> : null}
+                </View>
                 {docStatus === "VERIFIED" ? (
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
                     <Icon name="verified" size={14} color={c.green} />
@@ -148,7 +174,7 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
           )}
-        </FadeIn>
+        </FadeIn> : null}
 
         {/* Tezkor ko'rsatkichlar */}
         <FadeIn delay={60} style={{ flexDirection: "row", gap: 10 }}>
@@ -263,6 +289,7 @@ export default function ProfileScreen() {
         {hasProfile || bookings.length || favorites.length ? (
           <FadeIn delay={340} style={s.menu}>
             <Row icon="logout" title={d.account.logout} onPress={logout} danger />
+            {account ? <Row icon="delete-outline" title={a.deleteAccount} onPress={deleteAccount} danger /> : null}
           </FadeIn>
         ) : null}
       </ScrollView>
@@ -271,6 +298,8 @@ export default function ProfileScreen() {
 }
 
 const s = StyleSheet.create({
+  loginCard: { backgroundColor: c.low, borderRadius: 22, padding: 16, gap: 14, borderWidth: 1, borderColor: c.goldBorder },
+  loginIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
   headCard: { backgroundColor: c.low, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: c.goldHairline },
   card: { backgroundColor: c.low, borderRadius: 20, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline },
   menu: { backgroundColor: c.low, borderRadius: 20, padding: 6, gap: 2, borderWidth: 1, borderColor: c.hairline },

@@ -44,6 +44,7 @@ export default function RootLayout() {
             <Stack.Screen name="done" options={{ gestureEnabled: false, animation: "fade" }} />
             <Stack.Screen name="receipt/[code]" options={{ animation: "slide_from_bottom" }} />
             <Stack.Screen name="support" />
+            <Stack.Screen name="login" options={{ animation: "slide_from_bottom" }} />
           </Stack>
           </ProfileProvider>
         </StoreProvider>
