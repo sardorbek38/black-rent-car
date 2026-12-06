@@ -235,3 +235,31 @@ model OtpCode {
   @@index([phone, createdAt])
   @@index([ipHash, createdAt])
 }
+
+// Telegram orqali kirish: ilova raqam uchun bir martalik havola (t.me/<bot>?start=<token>) oladi.
+// Mijoz botda kontaktini ulashadi, raqam mos kelsa bot 6 xonali kodni yuboradi. Bazada faqat token hash'i.
+model TelegramLogin {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  phone     String
+  chatId    String?
+  usedAt    DateTime?
+  expiresAt DateTime
+  ipHash    String
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([chatId, createdAt])
+}
+
+// Kontakt ulashish bilan tasdiqlangan "Telegram chat <-> telefon raqami" bog'lanishi.
+// Keyingi safar kod shu chatga darhol yuboriladi (botni qayta ochish shart emas).
+model TelegramLink {
+  chatId    String   @id
+  phone     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([phone, updatedAt])
+}

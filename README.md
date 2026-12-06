@@ -42,16 +42,24 @@ npm run dev               # http://localhost:3000
    (mavjud ma'lumotlar o'zgarmaydi).
 5. Keyingi har bir `main` ga push avtomatik deploy bo'ladi.
 
-## Ilovada akkauntga kirish (SMS kod)
+## Ilovada akkauntga kirish (Telegram orqali kod)
 
-Mijoz ilovada telefon raqamini kiritadi, unga 6 xonali SMS kod keladi. Kirgach bronlari va hujjatlari
-akkauntda saqlanadi: boshqa telefondan kirsa ham hammasi ko'rinadi. Akkaunt bron qilish uchun shart emas.
+Mijoz ilovada telefon raqamini kiritadi va 6 xonali kodni **Telegram botimizdan** oladi (SMS emas: bepul,
+ro'yxatdan o'tish shart emas). Kirgach bronlari va hujjatlari akkauntda saqlanadi: boshqa telefondan kirsa
+ham hammasi ko'rinadi. Akkaunt bron qilish uchun shart emas.
 
-1. [my.eskiz.uz](https://my.eskiz.uz) da ro'yxatdan o'ting, balansni to'ldiring.
-2. Kabinetda "Mening matnlarim" bo'limida shu shablonni tasdiqlatib oling (Eskiz faqat tasdiqlangan matnni yuboradi):
-   `Black Rent Car: kirish kodi %d. Uni hech kimga bermang.` (matn `src/lib/sms.ts` da, harfma-harf bir xil bo'lishi kerak).
-3. Vercel'ga `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` (va kerak bo'lsa `ESKIZ_FROM`) qo'shing, qayta deploy qiling.
-4. Google Play tekshiruvi uchun `OTP_TEST_PHONE` va `OTP_TEST_CODE` bering (shu raqamga SMS ketmaydi, kod doim shu).
+Qanday ishlaydi:
+1. Ilovada "Telegram orqali kod olish" bosiladi: bot bir martalik havola bilan ochiladi (10 daqiqa amal qiladi).
+2. Botda "Raqamimni yuborish" bosiladi. Bot faqat mijozning **o'z** kontaktini qabul qiladi (raqamni Telegram
+   tasdiqlagan) va u ilovadagi raqam bilan bir xil bo'lsa kodni yuboradi.
+3. Keyingi safar shu raqamga kod darhol botga keladi, botni qayta ochish shart emas.
+
+Sozlash: Vercel'da faqat `TELEGRAM_BOT_TOKEN` bo'lsa yetarli (bron xabarlari uchun ishlatiladigan bot). Webhook
+birinchi "Kod olish" bosilganda avtomatik o'rnatiladi (`NEXT_PUBLIC_SITE_URL` manziliga). Google Play tekshiruvi
+uchun `OTP_TEST_PHONE` va `OTP_TEST_CODE` bering (shu raqamga kod doim shu, Telegram kerak emas).
+
+SMS (ixtiyoriy, zaxira): `TELEGRAM_BOT_TOKEN` berilmasa va `ESKIZ_EMAIL`, `ESKIZ_PASSWORD` berilsa, kod Eskiz.uz
+orqali SMS bilan ketadi (`src/lib/sms.ts`).
 
 Himoya: kod 5 daqiqa amal qiladi, 5 ta noto'g'ri urinishdan keyin yaroqsiz, bir raqamga daqiqasiga 1 ta va
 soatiga 5 ta kod. Bazada kodning o'zi emas, hash'i saqlanadi. Har qurilmaning o'z kaliti bor: bir telefondan
@@ -61,7 +69,8 @@ chiqish boshqasiga ta'sir qilmaydi.
 
 1. Telegramda [@BotFather](https://t.me/BotFather) orqali bot yarating va tokenni `TELEGRAM_BOT_TOKEN` ga yozing.
 2. Egasi botga `/start` yozadi.
-3. `https://api.telegram.org/bot<TOKEN>/getUpdates` dan `chat.id` ni olib `TELEGRAM_CHAT_ID` ga yozing.
+3. `https://api.telegram.org/bot<TOKEN>/getUpdates` dan `chat.id` ni olib `TELEGRAM_CHAT_ID` ga yozing
+   (buni ilovada kirish ishlatilishidan oldin qiling: webhook o'rnatilgach `getUpdates` ishlamaydi).
 
 ## Mijozdan kutilayotgan ma'lumotlar
 

@@ -1,7 +1,7 @@
 import { API_BASE } from "./site";
 import type { BookingStatus, CustomerCreds, CustomerInfo } from "./api";
 
-// Akkauntga kirish: telefon raqami + SMS kod. Server: /api/auth/otp/*, /api/auth/session, /api/customer/bookings
+// Akkauntga kirish: telefon raqami + Telegram (yoki SMS) kod. Server: /api/auth/otp/*, /api/auth/session, /api/customer/bookings
 async function call<T>(path: string, init?: RequestInit, timeoutMs = 15_000): Promise<{ status: number; data: T }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -14,23 +14,31 @@ async function call<T>(path: string, init?: RequestInit, timeoutMs = 15_000): Pr
 }
 const credHeaders = (c: CustomerCreds | null): Record<string, string> => (c ? { "x-customer-id": c.id, "x-customer-key": c.key } : {});
 
-/** Serverda SMS xizmati ulanganmi. null = internet yo'q */
-export async function loginEnabled(): Promise<boolean | null> {
+/** Kod qayerga boradi: Telegram bot, SMS yoki sinov rejimi */
+export type Channel = "telegram" | "sms" | "dev";
+
+/** Serverda kirish yoqilganmi va kod qayerga boradi. null = internet yo'q */
+export async function loginEnabled(): Promise<{ enabled: boolean; via: Channel } | null> {
   try {
-    const { status, data } = await call<{ enabled?: boolean }>("/api/auth/otp/send", { cache: "no-store" } as RequestInit);
-    return status === 200 ? data.enabled === true : null;
+    const { status, data } = await call<{ enabled?: boolean; via?: Channel }>("/api/auth/otp/send", { cache: "no-store" } as RequestInit);
+    return status === 200 ? { enabled: data.enabled === true, via: data.via ?? "sms" } : null;
   } catch {
     return null;
   }
 }
 
 export type SendError = "phone" | "wait" | "rate" | "sms" | "network";
-export async function sendOtp(phone: string, locale: string): Promise<{ ok: true; retryIn: number; devCode?: string } | { ok: false; error: SendError; retryIn?: number }> {
+/**
+ * via "bot": raqam hali botda tasdiqlanmagan, botUrl ni ochish kerak (bot kontakt so'raydi, keyin kodni yuboradi).
+ * via "telegram": kod darhol Telegram'ga yuborildi (botUrl botni ochish uchun).
+ */
+export type SendOk = { ok: true; retryIn: number; devCode?: string; via?: "bot" | "telegram" | "sms"; botUrl?: string };
+export async function sendOtp(phone: string, locale: string): Promise<SendOk | { ok: false; error: SendError; retryIn?: number }> {
   try {
-    const { status, data } = await call<{ ok?: boolean; retryIn?: number; devCode?: string; error?: string }>("/api/auth/otp/send", {
+    const { status, data } = await call<{ ok?: boolean; retryIn?: number; devCode?: string; error?: string; via?: SendOk["via"]; botUrl?: string }>("/api/auth/otp/send", {
       method: "POST", body: JSON.stringify({ phone, locale }),
     });
-    if (status === 200 && data.ok) return { ok: true, retryIn: data.retryIn ?? 60, devCode: data.devCode };
+    if (status === 200 && data.ok) return { ok: true, retryIn: data.retryIn ?? 60, devCode: data.devCode, via: data.via, botUrl: data.botUrl };
     if (status === 400) return { ok: false, error: "phone" };
     if (status === 429) return { ok: false, error: data.error === "wait" ? "wait" : "rate", retryIn: data.retryIn };
     return { ok: false, error: "sms" };
