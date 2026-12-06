@@ -6,8 +6,10 @@ import { useFonts } from "expo-font";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { LaunchIntro } from "../components/LaunchIntro";
 import { ProfileProvider } from "../lib/profile";
 import { StoreProvider } from "../lib/store";
 import { c } from "../lib/theme";
@@ -21,6 +23,8 @@ const theme = {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  // Ochilish animatsiyasi: ilova orqada yuklanadi, animatsiya ustida o'ynaydi
+  const [intro, setIntro] = useState(true);
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => {});
@@ -30,6 +34,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <View style={{ flex: 1, backgroundColor: c.surface }}>
       <ThemeProvider value={theme}>
         <StoreProvider>
           <ProfileProvider>
@@ -46,6 +51,8 @@ export default function RootLayout() {
           </ProfileProvider>
         </StoreProvider>
       </ThemeProvider>
+      {intro && <LaunchIntro onDone={() => setIntro(false)} />}
+      </View>
     </SafeAreaProvider>
   );
 }
