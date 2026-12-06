@@ -4,15 +4,15 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { priceText } from "../../components/CarCards";
-import { DateSheet } from "../../components/DateSheet";
+import { RangeSheet } from "../../components/DateSheet";
 import { DocsPicker, emptyDocs } from "../../components/DocsPicker";
 import { BackHeader } from "../../components/Header";
 import { MapSheet, type Point } from "../../components/MapSheet";
-import { FadeIn, GoldButton, Icon, SectionTitle, tap, type IconName } from "../../components/ui";
-import { MONTH, WEEK } from "../../components/DatePick";
+import { FadeIn, GoldButton, Icon, tap, type IconName } from "../../components/ui";
+import { MONTH } from "../../components/DatePick";
 import { createBooking, fetchBusy, fetchCar, type BookingError } from "../../lib/api";
 import { getPushToken } from "../../lib/push";
-import { rangeBlocked, startBlocked, type BusyRange } from "../../lib/busy";
+import { rangeBlocked, type BusyRange } from "../../lib/busy";
 import { formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
 import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
@@ -27,26 +27,32 @@ function defaultStart() {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 10, 0);
 }
 
-/** Bron formasining raqamlangan bo'limi */
-function Section({ step, title, right, children, delay = 0 }: { step: number; title: string; right?: ReactNode; children: ReactNode; delay?: number }) {
-  return (
-    <FadeIn delay={delay} style={s.section}>
-      <SectionTitle step={step} title={title} right={right} />
-      {children}
-    </FadeIn>
-  );
+/** Bron formasining bo'limi (v0: sarlavhasiz, faqat oraliq) */
+function Section({ children, delay = 0 }: { step?: number; title?: string; right?: ReactNode; children: ReactNode; delay?: number }) {
+  return <FadeIn delay={delay} style={{ gap: 24 }}>{children}</FadeIn>;
 }
 
-function Field({ label, extra, children, error }: { label: string; extra?: string; children: ReactNode; error?: string | null }) {
+function Field({ label, extra, children, error }: { label: string; extra?: ReactNode; children: ReactNode; error?: string | null }) {
   return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={s.label} numberOfLines={1}>{label}</Text>
-        {extra ? <Text style={[t.labelSm, { color: c.outline }]}>{extra}</Text> : null}
+        {typeof extra === "string" ? <Text style={s.label}>{extra}</Text> : extra}
       </View>
       {children}
       {error ? <Text style={s.err}>{error}</Text> : null}
     </View>
+  );
+}
+
+/** v0: radio qatori (ikonka + matn + o'ngda doiracha) */
+function Option({ icon, label, active, onPress }: { icon: IconName; label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} style={[s.option, active && s.optionOn]}>
+      <Icon name={icon} size={17} color={active ? c.primary : c.onVariant} />
+      <Text style={{ flex: 1, fontFamily: f.body, fontSize: 14, color: c.onSurface }} numberOfLines={2}>{label}</Text>
+      <View style={[s.radio, active && s.radioOn]}>{active ? <Icon name="check" size={12} color={c.onPrimary} /> : null}</View>
+    </Pressable>
   );
 }
 
@@ -161,192 +167,157 @@ export default function Book() {
   const mapButton = (p: Point | null, onPress: () => void) =>
     Platform.OS === "web" ? null : (
       <Pressable onPress={onPress} style={s.mapBtn}>
-        <Icon name={p ? "where-to-vote" : "map"} size={18} />
-        <Text style={[t.labelLg, { color: c.primary }]}>{p ? d.form.mapPicked : d.form.mapPick}</Text>
+        <Icon name={p ? "where-to-vote" : "map"} size={16} />
+        <Text style={{ fontFamily: f.bodyMed, fontSize: 13, color: c.primary }}>{p ? d.form.mapPicked : d.form.mapPick}</Text>
       </Pressable>
     );
 
-  const choices: ["OFFICE" | "DELIVERY", IconName, string][] = [
-    ["DELIVERY", "local-shipping", d.form.delivery],
-    ["OFFICE", "storefront", d.form.office],
-  ];
+  const dateErr = errText("dates") || errText("past") || conflict || error === "busy";
+  const fmt = (v: Date) => `${v.getDate()} ${MONTH[locale][v.getMonth()]}, ${pad(v.getHours())}:00`;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <BackHeader title={d.form.title} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, gap: 24, paddingBottom: insets.bottom + 140 }} keyboardShouldPersistTaps="handled">
           {/* Tanlangan mashina */}
           <View style={s.carCard}>
             <Image source={carImage(car.images[0])} style={s.thumb} contentFit="cover" />
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 17, lineHeight: 21 }]} numberOfLines={2}>{car.brand} {car.model}</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={s.classTag}>{d.carClass[car.carClass]}</Text>
-                <Icon name="verified" size={13} />
-                <Text style={[t.labelSm, { color: c.onVariant }]}>{d.bodyType[car.bodyType]}</Text>
-              </View>
-              <Text style={[t.labelLg, { fontFamily: f.displaySemi, color: c.primary }]} numberOfLines={1}>{priceText(car.pricePerDay, d)}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onSurface }} numberOfLines={1}>{car.brand} {car.model}</Text>
+              <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant, marginTop: 2 }} numberOfLines={1}>{priceText(car.pricePerDay, d)}</Text>
             </View>
           </View>
 
-          <Section step={1} title={d.form.stepYou} right={profile.name && name === profile.name ? <Text style={s.fromProfile}>{d.form.fromProfile}</Text> : undefined}>
-          <Field label={d.form.name} error={errText("name")}>
-            <View style={[s.input, error === "name" && s.inputErr]}>
-              <Icon name="person" size={20} color={c.outline} />
-              <TextInput value={name} onChangeText={setName} placeholder={d.form.namePh} placeholderTextColor={c.outline} style={s.text} autoComplete="name" textContentType="name" maxLength={80} />
-            </View>
-          </Field>
-
-          <Field label={d.form.phone} error={errText("phone")}>
-            <View style={[s.input, error === "phone" && s.inputErr]}>
-              <Text style={{ fontSize: 18 }}>🇺🇿</Text>
-              <Text style={[t.labelMd, { fontFamily: f.display, color: c.primary }]}>+998</Text>
-              <TextInput
-                value={formatPhoneLocal(phone)}
-                onChangeText={(v) => setPhone(v.replace(/\D/g, "").replace(/^998(?=\d{9})/, "").slice(0, 9))}
-                placeholder="90 123 45 67"
-                placeholderTextColor={c.outline}
-                keyboardType="phone-pad"
-                style={[s.text, { marginLeft: 6 }]}
-                autoComplete="tel"
-                textContentType="telephoneNumber"
-              />
-            </View>
-          </Field>
-          </Section>
-
-          <Section step={2} title={d.form.stepWhen} delay={60}>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            {([["start", d.form.start, "calendar-month", start], ["end", d.form.end, "event-available", end]] as const).map(([k, label, icon, v]) => (
-              <View key={k} style={{ flex: 1 }}>
-                <Field label={label}>
-                  <Pressable onPress={() => setSheet(k)} style={({ pressed }) => [s.input, s.dateInput, pressed && { backgroundColor: c.high }, ((k === "end" && (error === "dates" || conflict)) || (k === "start" && error === "past")) && s.inputErr]}>
-                    <Icon name={icon} size={20} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: f.display, fontSize: 16, color: c.onSurface }} numberOfLines={1}>{v.getDate()} {MONTH[locale][v.getMonth()]}</Text>
-                      <Text style={[t.labelMd, { color: c.primary }]} numberOfLines={1}>{pad(v.getHours())}:00 <Text style={{ color: c.outline }}>· {WEEK[locale][v.getDay()]}</Text></Text>
-                    </View>
-                  </Pressable>
-                </Field>
-              </View>
-            ))}
-          </View>
-          <View style={s.daysPill}>
-            <Icon name="schedule" size={15} />
-            <Text style={[t.labelMd, { color: c.primary }]}>{days} {d.form.dayUnit}</Text>
-          </View>
-          {errText("dates") || errText("past") || conflict || error === "busy" ? (
-            <Text style={[s.err, { marginTop: -4 }]}>{errText("dates") ?? errText("past") ?? d.form.errors.busy}</Text>
-          ) : null}
-          </Section>
-
-          <Section step={3} title={d.form.stepWhere} delay={120}>
-
-          <Field label={d.form.pickup}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {choices.map(([k, icon, label]) => {
-                const active = pickup === k;
-                return (
-                  <Pressable key={k} onPress={() => setPickup(k)} style={[s.choice, active && s.choiceActive]}>
-                    <Icon name={icon} size={19} color={active ? c.primary : c.onVariant} />
-                    <Text style={[t.labelLg, { color: active ? c.primary : c.onVariant, flexShrink: 1 }]} numberOfLines={2}>{label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </Field>
-
-          {pickup === "DELIVERY" && (
-            <Field label={d.form.address} error={errText("address")}>
-              <View style={[s.input, error === "address" && s.inputErr]}>
-                <Icon name="location-on" size={20} color={c.outline} />
-                <TextInput value={address} onChangeText={setAddress} placeholder={d.form.addressPh} placeholderTextColor={c.outline} style={s.text} maxLength={200} />
-              </View>
-              {mapButton(point, () => setMapFor("pickup"))}
+          <Section>
+            <Field label={d.form.name} error={errText("name")} extra={profile.name && name === profile.name ? <Text style={s.fromProfile}>{d.form.fromProfile}</Text> : undefined}>
+              <TextInput value={name} onChangeText={setName} placeholder={d.form.namePh} placeholderTextColor={c.onVariant} style={[s.input, s.text, error === "name" && s.inputErr]} autoComplete="name" textContentType="name" maxLength={80} />
             </Field>
-          )}
 
-          <Field label={d.form.returnPlace}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {([["OFFICE", "storefront", d.form.returnOffice], ["DELIVERY", "home", d.form.returnPickup]] as const).map(([k, icon, label]) => {
-                const active = ret === k;
-                return (
-                  <Pressable key={k} onPress={() => setRet(k)} style={[s.choice, active && s.choiceActive]}>
-                    <Icon name={icon} size={19} color={active ? c.primary : c.onVariant} />
-                    <Text style={[t.labelLg, { color: active ? c.primary : c.onVariant, flexShrink: 1 }]} numberOfLines={2}>{label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {ret === "DELIVERY" && pickup === "DELIVERY" ? (
-              <Pressable onPress={() => setRetSame((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}>
-                <Icon name={retSame ? "check-box" : "check-box-outline-blank"} size={20} color={retSame ? c.primary : c.outline} />
-                <Text style={t.bodySm}>{d.form.sameAddress}</Text>
-              </Pressable>
-            ) : null}
-          </Field>
-
-          {ret === "DELIVERY" && !sameReturn && (
-            <Field label={d.form.returnAddress} error={errText("returnAddress")}>
-              <View style={[s.input, error === "returnAddress" && s.inputErr]}>
-                <Icon name="location-on" size={20} color={c.outline} />
-                <TextInput value={retAddress} onChangeText={setRetAddress} placeholder={d.form.returnAddressPh} placeholderTextColor={c.outline} style={s.text} maxLength={200} />
-              </View>
-              {mapButton(retPoint, () => setMapFor("return"))}
-            </Field>
-          )}
-
-          </Section>
-
-          <Section step={4} title={d.form.docsTitle} right={<Text style={[t.labelSm, { color: c.outline }]}>{d.form.optional}</Text>} delay={180}>
-            {profileDocs ? (
-              <View style={s.docsOk}>
-                <Icon name={info?.status === "VERIFIED" ? "verified" : "hourglass-top"} size={22} color={info?.status === "VERIFIED" ? c.green : c.secondary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={t.labelLg}>{info?.status === "VERIFIED" ? d.form.docsVerified : d.account.docStatus.PENDING}</Text>
-                  <Text style={[t.bodySm, { fontSize: 12 }]}>{d.form.docsFromProfile}</Text>
+            <Field label={d.form.phone} error={errText("phone")}>
+              <View style={[s.input, { flexDirection: "row", alignItems: "center", gap: 12 }, error === "phone" && s.inputErr]}>
+                <View style={s.prefix}>
+                  <View style={s.flag}>
+                    <View style={{ flex: 1, backgroundColor: "#0099B5" }} />
+                    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }} />
+                    <View style={{ flex: 1, backgroundColor: "#1EB53A" }} />
+                  </View>
+                  <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }}>+998</Text>
                 </View>
+                <TextInput
+                  value={formatPhoneLocal(phone)}
+                  onChangeText={(v) => setPhone(v.replace(/\D/g, "").replace(/^998(?=\d{9})/, "").slice(0, 9))}
+                  placeholder="90 123 45 67"
+                  placeholderTextColor={c.onVariant}
+                  keyboardType="phone-pad"
+                  style={[s.text, { flex: 1, height: "100%" }]}
+                  autoComplete="tel"
+                  textContentType="telephoneNumber"
+                />
               </View>
-            ) : (
-              <DocsPicker value={docs} onChange={setDocs} d={d} bare />
+            </Field>
+          </Section>
+
+          <Section delay={60}>
+            <Field label={d.form.stepWhen}>
+              <Pressable onPress={() => setSheet("start")} style={({ pressed }) => [s.input, s.dateBtn, pressed && { backgroundColor: c.container }, dateErr && s.inputErr]}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+                  <Icon name="calendar-month" size={18} />
+                  <Text style={{ fontFamily: f.body, fontSize: 14, color: c.onSurface, flexShrink: 1 }} numberOfLines={1}>{fmt(start)} — {fmt(end)}</Text>
+                </View>
+                <Text style={s.daysChip}>{days} {d.form.dayUnit}</Text>
+              </Pressable>
+              {dateErr ? <Text style={s.err}>{errText("dates") ?? errText("past") ?? d.form.errors.busy}</Text> : null}
+            </Field>
+          </Section>
+
+          <Section delay={120}>
+            <Field label={d.form.pickup}>
+              <View style={{ gap: 8 }}>
+                <Option icon="local-shipping" label={d.form.delivery} active={pickup === "DELIVERY"} onPress={() => setPickup("DELIVERY")} />
+                <Option icon="location-on" label={d.form.office} active={pickup === "OFFICE"} onPress={() => setPickup("OFFICE")} />
+              </View>
+            </Field>
+
+            {pickup === "DELIVERY" && (
+              <Field label={d.form.address} error={errText("address")}>
+                <TextInput value={address} onChangeText={setAddress} placeholder={d.form.addressPh} placeholderTextColor={c.onVariant} style={[s.input, s.text, error === "address" && s.inputErr]} maxLength={200} />
+                {mapButton(point, () => setMapFor("pickup"))}
+              </Field>
+            )}
+
+            <Field label={d.form.returnPlace}>
+              <View style={{ gap: 8 }}>
+                <Option icon="location-on" label={d.form.returnOffice} active={ret === "OFFICE"} onPress={() => setRet("OFFICE")} />
+                <Option icon="home" label={d.form.returnPickup} active={ret === "DELIVERY"} onPress={() => setRet("DELIVERY")} />
+              </View>
+              {ret === "DELIVERY" && pickup === "DELIVERY" ? (
+                <Pressable onPress={() => setRetSame((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 }}>
+                  <View style={[s.radio, { borderRadius: 6 }, retSame && s.radioOn]}>{retSame ? <Icon name="check" size={12} color={c.onPrimary} /> : null}</View>
+                  <Text style={{ fontFamily: f.body, fontSize: 13, color: c.onVariant }}>{d.form.sameAddress}</Text>
+                </Pressable>
+              ) : null}
+            </Field>
+
+            {ret === "DELIVERY" && !sameReturn && (
+              <Field label={d.form.returnAddress} error={errText("returnAddress")}>
+                <TextInput value={retAddress} onChangeText={setRetAddress} placeholder={d.form.returnAddressPh} placeholderTextColor={c.onVariant} style={[s.input, s.text, error === "returnAddress" && s.inputErr]} maxLength={200} />
+                {mapButton(retPoint, () => setMapFor("return"))}
+              </Field>
             )}
           </Section>
 
-          <Section step={5} title={d.form.stepExtra} delay={240}>
-          <Field label={d.form.comment} extra={d.form.optional}>
-            <TextInput
-              value={comment}
-              onChangeText={setComment}
-              placeholder={d.form.commentPh}
-              placeholderTextColor={c.outline}
-              multiline
-              maxLength={500}
-              style={[s.input, s.text, { minHeight: 76, textAlignVertical: "top", paddingTop: 12, paddingHorizontal: 16 }]}
-            />
-          </Field>
+          <Section delay={180}>
+            <Field label={d.form.docsTitle} extra={d.form.optional}>
+              {profileDocs ? (
+                <View style={s.docsOk}>
+                  <View style={s.iconSq}><Icon name={info?.status === "VERIFIED" ? "verified" : "hourglass-top"} size={22} color={info?.status === "VERIFIED" ? c.green : c.primary} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }}>{info?.status === "VERIFIED" ? d.form.docsVerified : d.account.docStatus.PENDING}</Text>
+                    <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }}>{d.form.docsFromProfile}</Text>
+                  </View>
+                </View>
+              ) : (
+                <DocsPicker value={docs} onChange={setDocs} d={d} bare />
+              )}
+            </Field>
+
+            <Field label={d.form.comment} extra={d.form.optional}>
+              <TextInput
+                value={comment}
+                onChangeText={setComment}
+                placeholder={d.form.commentPh}
+                placeholderTextColor={c.onVariant}
+                multiline
+                maxLength={500}
+                style={[s.input, s.text, { height: undefined, minHeight: 96, textAlignVertical: "top", paddingTop: 16 }]}
+              />
+            </Field>
           </Section>
 
-          {/* Hisob-kitob */}
+          {/* To'lov xulosasi */}
           <View style={s.summary}>
+            <Text style={[t.section, { marginBottom: 4 }]}>{d.done.total}</Text>
             <View style={s.sumRow}>
-              <Text style={t.bodySm}>{days} {d.form.rent}</Text>
-              <Text style={[t.labelMd, { letterSpacing: 0.2 }]}>{total ? `${formatSum(total)} ${d.common.sum}` : d.form.managerSays}</Text>
+              <Text style={s.sumKey}>{days} {d.form.rent.replace(":", "")}</Text>
+              <Text style={s.sumVal}>{total ? `${formatSum(total)} ${d.common.sum}` : d.form.managerSays}</Text>
             </View>
             {pickup === "DELIVERY" && (
               <View style={s.sumRow}>
-                <Text style={t.bodySm}>{d.form.deliveryFee}</Text>
-                <Text style={[t.labelMd, { color: c.secondary, letterSpacing: 0.2 }]}>{tbd}</Text>
+                <Text style={s.sumKey}>{d.form.deliveryFee.replace(":", "")}</Text>
+                <Text style={[s.sumVal, { color: c.primary }]}>{d.form.managerSays}</Text>
               </View>
             )}
             <View style={s.sumRow}>
-              <Text style={t.bodySm}>{d.form.deposit}</Text>
-              <Text style={[t.labelMd, { letterSpacing: 0.2 }]}>{car.deposit ? `${formatSum(car.deposit)} ${d.common.sum}` : tbd}</Text>
+              <Text style={s.sumKey}>{d.form.deposit.replace(":", "")}</Text>
+              <Text style={s.sumVal}>{car.deposit ? `${formatSum(car.deposit)} ${d.common.sum}` : tbd}</Text>
             </View>
-            <View style={{ height: 1, backgroundColor: c.high, marginVertical: 2 }} />
-            <View style={s.sumRow}>
-              <Text style={[t.labelLg, { fontFamily: f.displaySemi, textTransform: "uppercase" }]}>{d.form.total}</Text>
-              <Text style={[t.headlineSm, { fontFamily: f.display, color: c.primary, letterSpacing: -0.2 }]}>{total ? `${formatSum(total)} ${d.common.sum}` : d.form.managerSays}</Text>
+            <View style={[s.sumRow, { borderTopWidth: 1, borderTopColor: c.hairline, paddingTop: 16, marginTop: 4, alignItems: "baseline" }]}>
+              <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }}>{d.form.total.replace(":", "")}</Text>
+              <Text style={{ fontFamily: f.display, fontSize: 20, color: c.onSurface }}>
+                {total ? formatSum(total) : d.form.managerSays}
+                {total ? <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant }}> {d.common.sum}</Text> : null}
+              </Text>
             </View>
           </View>
 
@@ -357,21 +328,21 @@ export default function Book() {
             </View>
           ) : null}
 
-          <GoldButton
-            label={(sending ? d.form.sending : d.form.submit).toUpperCase()}
-            iconRight={sending ? undefined : "arrow-forward"}
-            loading={sending}
-            onPress={submit}
-            height={54}
-            textStyle={{ letterSpacing: 1.2 }}
-            style={{ marginTop: 4 }}
-          />
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 }}>
-            <Icon name="verified-user" size={17} />
-            <Text style={[t.bodySm, { textAlign: "center", flexShrink: 1 }]}>{d.form.note}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            <Icon name="verified-user" size={15} />
+            <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant, textAlign: "center", flexShrink: 1 }}>{d.form.note}</Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Pastki tugma */}
+      <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+        <GoldButton
+          label={sending ? d.form.sending : total ? `${d.form.submit} · ${formatSum(total)} ${d.common.sum}` : d.form.submit}
+          loading={sending}
+          onPress={submit}
+        />
+      </View>
 
       {mapFor ? (
         <MapSheet
@@ -389,15 +360,13 @@ export default function Book() {
         />
       ) : null}
 
-      <DateSheet
+      <RangeSheet
         visible={sheet !== null}
-        title={sheet === "end" ? d.form.end : d.form.start}
-        value={sheet === "end" ? end : start}
-        onChange={sheet === "end" ? changeEnd : changeStart}
-        blocked={sheet === "end" ? (v) => v > start && rangeBlocked(busy, start, v) : (v) => startBlocked(busy, v)}
-        hasBusy={busy.length > 0}
+        start={start}
+        end={end}
+        busy={busy}
+        onApply={(a, b) => { changeStart(a); changeEnd(b); }}
         onClose={() => setSheet(null)}
-        minDay={sheet === "end" ? start : today}
         locale={locale}
         d={d}
       />
@@ -406,23 +375,29 @@ export default function Book() {
 }
 
 const s = StyleSheet.create({
-  carCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: c.goldHairline },
-  docsOk: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.container, borderRadius: 12, padding: 14 },
-  section: { backgroundColor: c.low, borderRadius: 18, padding: 14, gap: 14, borderWidth: 1, borderColor: c.hairline },
-  daysPill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: c.goldTint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  fromProfile: { ...t.labelSm, color: c.green, backgroundColor: "rgba(52,211,153,0.12)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
-  thumb: { width: 96, height: 80, borderRadius: 8, backgroundColor: c.lowest },
-  classTag: { ...t.labelSm, color: c.secondary, textTransform: "uppercase", backgroundColor: c.highest, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
-  label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", letterSpacing: 0.9 },
-  input: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.container, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, borderWidth: 1, borderColor: "transparent" },
-  dateInput: { paddingHorizontal: 12, minHeight: 58, gap: 10 },
+  carCard: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 24, padding: 12, borderWidth: 1, borderColor: c.hairline },
+  thumb: { width: 96, height: 64, borderRadius: 16, backgroundColor: c.surface },
+  docsOk: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: c.hairline },
+  iconSq: { width: 48, height: 48, borderRadius: 12, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
+  fromProfile: { fontFamily: f.bodyMed, fontSize: 11, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  label: { fontFamily: f.bodyMed, fontSize: 12, color: c.onVariant },
+  input: { height: 56, backgroundColor: c.low, borderRadius: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: c.hairline },
   inputErr: { borderColor: c.error },
-  text: { flex: 1, fontFamily: f.body, fontSize: 15, color: c.onSurface, paddingVertical: 12, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
-  err: { fontFamily: f.body, fontSize: 12.5, color: c.error },
-  choice: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: c.container, borderWidth: 1, borderColor: "transparent" },
-  choiceActive: { backgroundColor: c.goldTint, borderColor: c.goldBorder },
-  summary: { backgroundColor: c.lowest, borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: c.goldHairline },
-  sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: c.container, borderWidth: 1, borderColor: c.goldHairline },
-  alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 12, backgroundColor: "rgba(255,180,171,0.08)", padding: 12 },
+  text: { fontFamily: f.body, fontSize: 14, color: c.onSurface, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
+  prefix: { flexDirection: "row", alignItems: "center", gap: 8, borderRightWidth: 1, borderRightColor: c.hairline, paddingRight: 12, height: 24 },
+  flag: { width: 20, height: 14, borderRadius: 2, overflow: "hidden" },
+  dateBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  daysChip: { fontFamily: f.bodyMed, fontSize: 11, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  err: { fontFamily: f.body, fontSize: 12, color: c.error },
+  option: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, paddingHorizontal: 16, paddingVertical: 14 },
+  optionOn: { borderColor: c.goldBorder, backgroundColor: "rgba(212,175,55,0.08)" },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: c.hairline, alignItems: "center", justifyContent: "center" },
+  radioOn: { backgroundColor: c.primary, borderColor: c.primary },
+  summary: { backgroundColor: c.low, borderRadius: 24, padding: 20, gap: 12, borderWidth: 1, borderColor: c.hairline },
+  sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
+  sumKey: { fontFamily: f.body, fontSize: 14, color: c.onVariant, flexShrink: 1 },
+  sumVal: { fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface },
+  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.goldTint },
+  alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 16, backgroundColor: "rgba(229,72,77,0.08)", padding: 12 },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: c.hairline, backgroundColor: "rgba(10,10,10,0.95)" },
 });

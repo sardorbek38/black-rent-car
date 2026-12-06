@@ -1,13 +1,40 @@
-import { MaterialIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Feather, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
-import { c, f, goldGradient, t } from "../lib/theme";
+import { c, f, shadowGold, t } from "../lib/theme";
 
 export type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
+// v0 dizayni lucide ikonkalaridan foydalanadi: ingichka chiziqli. Material nomlarini
+// Feather (lucide bilan bir oila) yoki MaterialCommunityIcons'ning chiziqli variantiga almashtiramiz.
+type Mapped = ["F", ComponentProps<typeof Feather>["name"]] | ["M", ComponentProps<typeof MaterialCommunityIcons>["name"]];
+const MAP: Partial<Record<string, Mapped>> = {
+  home: ["F", "home"], person: ["F", "user"], "account-circle": ["F", "user"], search: ["F", "search"], "search-off": ["F", "search"],
+  favorite: ["M", "heart"], "favorite-border": ["F", "heart"], "arrow-back": ["F", "chevron-left"], "arrow-forward": ["F", "arrow-right"],
+  "arrow-outward": ["F", "arrow-up-right"], "arrow-upward": ["F", "arrow-up"], "arrow-downward": ["F", "arrow-down"], "chevron-right": ["F", "chevron-right"],
+  call: ["F", "phone"], "phone-forwarded": ["F", "phone"], send: ["F", "send"], check: ["F", "check"], done: ["F", "check"], "check-circle": ["F", "check-circle"],
+  close: ["F", "x"], cancel: ["F", "x-circle"], star: ["M", "star"], "location-on": ["F", "map-pin"], "pin-drop": ["F", "map-pin"], map: ["F", "map"],
+  "where-to-vote": ["M", "map-marker-check-outline"], tune: ["M", "car-shift-pattern"], "share": ["F", "share-2"], description: ["F", "file-text"],
+  "photo-camera": ["F", "camera"], "photo-library": ["F", "image"], schedule: ["F", "clock"], timer: ["F", "clock"], "hourglass-top": ["F", "clock"],
+  "local-shipping": ["F", "truck"], "notifications-active": ["F", "bell"], language: ["F", "globe"], translate: ["F", "globe"], logout: ["F", "log-out"],
+  login: ["F", "log-in"], "credit-card": ["F", "credit-card"], redeem: ["F", "gift"], "error-outline": ["F", "alert-circle"], "lock-outline": ["F", "lock"],
+  "verified-user": ["F", "shield"], verified: ["M", "check-decagram-outline"], edit: ["F", "edit-2"], "delete-outline": ["F", "trash-2"],
+  "help-outline": ["F", "help-circle"], "support-agent": ["F", "headphones"], "headset-mic": ["F", "headphones"], support: ["F", "headphones"],
+  chat: ["F", "message-circle"], "upload-file": ["F", "upload"], "workspace-premium": ["F", "award"], bolt: ["F", "zap"], "wifi-off": ["F", "wifi-off"],
+  "filter-alt-off": ["M", "filter-off-outline"], flag: ["F", "flag"], "swap-vert": ["M", "swap-vertical"], "calendar-month": ["M", "calendar-blank-outline"],
+  "calendar-today": ["M", "calendar-blank-outline"], "event-available": ["M", "calendar-check-outline"], "event-note": ["M", "calendar-check-outline"],
+  "receipt-long": ["M", "receipt-text-outline"], "directions-car": ["M", "car-outline"], "electric-car": ["M", "car-electric-outline"],
+  "local-gas-station": ["M", "gas-station-outline"], "airline-seat-recline-extra": ["F", "users"], "event-seat": ["F", "users"], badge: ["M", "card-account-details-outline"],
+  storefront: ["M", "storefront-outline"], eco: ["M", "leaf"], work: ["F", "briefcase"], "diversity-3": ["F", "users"], devices: ["F", "smartphone"],
+  "all-inclusive": ["M", "all-inclusive"], "check-box": ["M", "checkbox-marked"], "check-box-outline-blank": ["M", "checkbox-blank-outline"],
+  viewport: ["F", "maximize-2"], "rate-review": ["F", "message-circle"],
+};
+
 export function Icon({ name, size = 18, color = c.primary, style }: { name: IconName; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
+  const m = MAP[name];
+  if (m?.[0] === "F") return <Feather name={m[1]} size={size - 1} color={color} style={style} />;
+  if (m?.[0] === "M") return <MaterialCommunityIcons name={m[1]} size={size} color={color} style={style} />;
   return <MaterialIcons name={name} size={size} color={color} style={style} />;
 }
 
@@ -64,59 +91,55 @@ export function Skeleton({ width, height, radius = 10, style }: { width?: number
     loop.start();
     return () => loop.stop();
   }, [v]);
-  return <Animated.View style={[{ width: width ?? "100%", height, borderRadius: radius, backgroundColor: c.high, opacity: v }, style]} />;
+  return <Animated.View style={[{ width: width ?? "100%", height, borderRadius: radius, backgroundColor: c.container, opacity: v }, style]} />;
 }
 
-/** Bo'lim sarlavhasi: oltin chiziqcha + nom (+ o'ng tomonda ixtiyoriy element) */
+/** Bo'lim sarlavhasi (v0: kichik, katta harfli, keng oraliqli kulrang yozuv) */
 export function SectionTitle({ title, right, step }: { title: string; right?: ReactNode; step?: number }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
         {step ? (
-          <View style={st.step}><Text style={{ fontFamily: f.display, fontSize: 12, color: c.onPrimary }}>{step}</Text></View>
-        ) : (
-          <View style={{ width: 3, height: 18, borderRadius: 2, backgroundColor: c.primary }} />
-        )}
-        <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 17, letterSpacing: 0.3, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
+          <View style={st.step}><Text style={{ fontFamily: f.display, fontSize: 11, color: c.primary }}>{step}</Text></View>
+        ) : null}
+        <Text style={[t.section, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
       </View>
       {right}
     </View>
   );
 }
 
-/** Oltin gradientli tugma (Stitch: from-primary-container to-primary) */
-export function GoldButton({ label, onPress, icon, iconRight, loading, style, height = 48, textStyle }: {
-  label: string; onPress?: () => void; icon?: IconName; iconRight?: IconName; loading?: boolean; style?: StyleProp<ViewStyle>; height?: number; textStyle?: StyleProp<TextStyle>;
+/** Oltin tugma (v0: bg-primary rounded-2xl shadow-gold) */
+export function GoldButton({ label, onPress, icon, iconRight, loading, style, height = 56, textStyle, disabled }: {
+  label: string; onPress?: () => void; icon?: IconName; iconRight?: IconName; loading?: boolean; style?: StyleProp<ViewStyle>; height?: number; textStyle?: StyleProp<TextStyle>; disabled?: boolean;
 }) {
   return (
-    <Pressable onPress={() => { tap("medium"); onPress?.(); }} disabled={loading} style={({ pressed }) => [st.shadowGold, { transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}>
-      <LinearGradient colors={goldGradient} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[st.pill, { height }]}>
-        {loading ? <ActivityIndicator color={c.onPrimary} /> : icon ? <Icon name={icon} color={c.onPrimary} size={19} /> : null}
-        <Text style={[t.labelLg, { fontFamily: f.display, color: c.onPrimary }, textStyle]}>{label}</Text>
-        {iconRight && !loading ? <Icon name={iconRight} color={c.onPrimary} size={18} /> : null}
-      </LinearGradient>
+    <Pressable onPress={() => { tap("medium"); onPress?.(); }} disabled={loading || disabled} style={({ pressed }) => [st.gold, { height, opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}>
+      {loading ? <ActivityIndicator color={c.onPrimary} /> : icon ? <Icon name={icon} color={c.onPrimary} size={18} /> : null}
+      <Text style={[{ fontFamily: f.display, fontSize: 14, color: c.onPrimary }, textStyle]} numberOfLines={1}>{label}</Text>
+      {iconRight && !loading ? <Icon name={iconRight} color={c.onPrimary} size={17} /> : null}
     </Pressable>
   );
 }
 
-/** To'q kulrang pill tugma (Stitch: bg-surface-container-high) */
-export function DarkButton({ label, onPress, icon, style, height = 48, iconColor = c.primary }: {
+/** To'q tugma (v0: border border-border bg-card rounded-2xl) */
+export function DarkButton({ label, onPress, icon, style, height = 56, iconColor = c.primary }: {
   label: string; onPress?: () => void; icon?: IconName; style?: StyleProp<ViewStyle>; height?: number; iconColor?: string;
 }) {
   return (
-    <Pressable onPress={() => { tap(); onPress?.(); }} style={({ pressed }) => [st.pill, st.hairline, { height, backgroundColor: pressed ? c.highest : c.high, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}>
-      {icon ? <Icon name={icon} color={iconColor} size={19} /> : null}
-      <Text style={[t.labelLg, { color: c.onSurface }]}>{label}</Text>
+    <Pressable onPress={() => { tap(); onPress?.(); }} style={({ pressed }) => [st.dark, { height, backgroundColor: pressed ? c.container : c.low, transform: [{ scale: pressed ? 0.98 : 1 }] }, style]}>
+      {icon ? <Icon name={icon} color={iconColor} size={18} /> : null}
+      <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
 
-/** Rasm ustidagi shisha badge (Stitch: rgba(0,0,0,.45) + oq chegara) */
+/** Rasm ustidagi badge (v0: rounded-full border-primary/30 bg-background/70 text-primary) */
 export function GlassBadge({ label, icon }: { label: string; icon?: IconName }) {
   return (
     <View style={st.glass}>
-      {icon ? <Icon name={icon} size={13} /> : null}
-      <Text style={[t.labelSm, { color: c.primary, fontFamily: f.display, textTransform: "uppercase" }]}>{label}</Text>
+      {icon ? <Icon name={icon} size={12} /> : null}
+      <Text style={{ fontFamily: f.bodyMed, fontSize: 11, color: c.primary }}>{label}</Text>
     </View>
   );
 }
@@ -129,9 +152,9 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[st.card, style]}>{children}</View>;
 }
 
-export function IconCircle({ name, size = 40, bg = c.highest, iconSize = 20 }: { name: IconName; size?: number; bg?: string; iconSize?: number }) {
+export function IconCircle({ name, size = 40, bg = c.goldTint, iconSize = 20 }: { name: IconName; size?: number; bg?: string; iconSize?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
       <Icon name={name} size={iconSize} />
     </View>
   );
@@ -139,9 +162,11 @@ export function IconCircle({ name, size = 40, bg = c.highest, iconSize = 20 }: {
 
 export const st = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, paddingHorizontal: 16 },
-  shadowGold: { borderRadius: 999, shadowColor: c.primaryContainer, shadowOpacity: 0.25, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
-  glass: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: c.glass, borderWidth: 1, borderColor: c.glassBorder },
-  card: { backgroundColor: c.low, borderRadius: 16, borderWidth: 1, borderColor: c.hairline },
+  gold: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 16, paddingHorizontal: 20, backgroundColor: c.primary, ...shadowGold },
+  dark: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: c.hairline },
+  shadowGold: { borderRadius: 16, ...shadowGold },
+  glass: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: c.glass, borderWidth: 1, borderColor: c.glassBorder },
+  card: { backgroundColor: c.low, borderRadius: 24, borderWidth: 1, borderColor: c.hairline },
   hairline: { borderWidth: 1, borderColor: c.hairline },
-  step: { width: 24, height: 24, borderRadius: 12, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
+  step: { width: 22, height: 22, borderRadius: 11, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
 });

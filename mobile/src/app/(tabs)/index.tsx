@@ -1,172 +1,138 @@
-import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { MONTH, WEEK } from "../../components/DatePick";
-import { DateSheet } from "../../components/DateSheet";
+import { useState } from "react";
+import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CarouselCard } from "../../components/CarCards";
+import { MONTH } from "../../components/DatePick";
+import { RangeSheet, sheetText } from "../../components/DateSheet";
 import { BrandHeader } from "../../components/Header";
 import { OfflineBanner } from "../../components/OfflineBanner";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { DarkButton, Dot, FadeIn, GlassBadge, GoldButton, Icon, PressScale, type IconName } from "../../components/ui";
-import { carImage } from "../../lib/images";
-import { useProfile } from "../../lib/profile";
+import { DarkButton, FadeIn, GoldButton, Icon, PressScale } from "../../components/ui";
 import { site, telegramHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { c, f, shadowSoft, t } from "../../lib/theme";
+import type { CarClass } from "../../lib/types";
+
+const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function Home() {
   const { t: d, cars, loading, refresh, locale, range, setRange } = useStore();
+  const insets = useSafeAreaInsets();
   const [sheet, setSheet] = useState<"start" | "end" | null>(null);
+  const [query, setQuery] = useState("");
   const [when, setWhen] = useState(() => {
     const n = new Date();
     const start = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 10, 0);
     return range ?? { start, end: new Date(start.getTime() + 2 * 86_400_000) };
   });
-  const today = useMemo(() => new Date(), []);
-  const days = Math.max(1, Math.ceil((+when.end - +when.start) / 86_400_000));
-  const { profile } = useProfile();
-  const hero = cars.find((x) => x.slug === "byd-han") ?? cars[0];
-  const first = profile.name.trim().split(/\s+/)[0];
+  const st = sheetText(locale);
+  const classes = (["ECONOM", "COMFORT", "BUSINESS", "PREMIUM"] as CarClass[]).filter((k) => cars.some((x) => x.carClass === k));
+  const hasSuv = cars.some((x) => x.bodyType !== "SEDAN");
+  const search = () => router.navigate({ pathname: "/cars", params: { q: query.trim(), at: String(Date.now()) } });
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <BrandHeader />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
+        contentContainerStyle={{ paddingTop: insets.top + 24, paddingBottom: TAB_BAR_SPACE, gap: 28 }}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.primary} />}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Salomlashish */}
-        <FadeIn style={[s.px, { paddingTop: 16, paddingBottom: 8, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 }]}>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
-              <Dot />
-              <Text style={[t.labelSm, { fontFamily: f.display, color: c.primary, textTransform: "uppercase", letterSpacing: 1.6 }]}>{d.home.kicker}</Text>
-            </View>
-            <Text style={t.headlineLgMobile}>{first ? `${d.home.title},` : d.home.title}</Text>
-            {first ? <Text style={[t.headlineLgMobile, { color: c.primary, marginTop: -4 }]} numberOfLines={1}>{first}</Text> : null}
-            <Text style={[t.bodySm, { marginTop: 4 }]}>{d.home.sub}</Text>
+        <BrandHeader inline />
+
+        {/* Sarlavha */}
+        <FadeIn style={[s.px, { gap: 8 }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Icon name="location-on" size={14} />
+            <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant }}>{d.home.location}</Text>
           </View>
-          <View style={s.glassPill}>
-            <Icon name="verified" size={16} />
-            <Text style={[t.labelSm, { fontFamily: f.bodySemi, color: c.onSurface }]}>{cars.length} {d.home.carsBadge}</Text>
-          </View>
+          <Text style={s.h1}>{d.home.heroTitle}</Text>
         </FadeIn>
 
-        {/* Katta promo karta */}
-        <FadeIn delay={90} style={[s.px, { paddingVertical: 8 }]}>
-          <PressScale onPress={() => hero && router.push(`/car/${hero.slug}`)} style={s.promo} scaleTo={0.985}>
-            <View style={{ height: 260 }}>
-              {hero ? <Image source={carImage(hero.images[0])} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
-              <LinearGradient colors={["transparent", "rgba(14,14,14,0.6)", c.lowest]} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
-              <View style={{ position: "absolute", top: 14, left: 14 }}>
-                <GlassBadge label={d.home.promoBadge} icon="star" />
-              </View>
-              <View style={{ position: "absolute", left: 14, right: 14, bottom: 14 }}>
-                <Text style={t.headlineMd}>{d.home.promoTitle}</Text>
-                <Text style={[t.bodySm, { marginTop: 4, color: "rgba(229,226,225,0.85)" }]} numberOfLines={2}>{d.home.promoText}</Text>
-              </View>
-              {hero ? (
-                <View style={s.heroCta}>
-                  <Icon name="arrow-outward" size={20} color={c.onPrimary} />
-                </View>
-              ) : null}
-            </View>
-            <View style={s.promoFoot}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View style={s.circle32}><Icon name="bolt" size={18} /></View>
-                <Text style={[t.labelSm, { fontSize: 11, letterSpacing: 0.4 }]}>{d.home.fast}</Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={[t.labelSm, { fontSize: 11, letterSpacing: 0.4, color: c.primary }]}>{d.home.city}</Text>
-                <Icon name="pin-drop" size={16} />
-              </View>
-            </View>
-          </PressScale>
-        </FadeIn>
-
-        {/* Qachon kerak? */}
-        <FadeIn delay={130} style={[s.px, { paddingVertical: 8 }]}>
-          <View style={s.when}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 16 }]}>{d.when.title}</Text>
-              <Text style={s.daysChip}>{days} {d.form.dayUnit}</Text>
-            </View>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {(["start", "end"] as const).map((k) => {
-                const v = when[k];
-                return (
-                  <Pressable key={k} onPress={() => setSheet(k)} style={({ pressed }) => [s.whenBox, pressed && { backgroundColor: c.high }]}>
-                    <Text style={[t.labelSm, { color: c.outline, textTransform: "uppercase" }]} numberOfLines={1}>{k === "start" ? d.when.pickup : d.when.ret}</Text>
-                    <Text style={{ fontFamily: f.display, fontSize: 18, color: c.onSurface, marginTop: 4 }}>{v.getDate()} {MONTH[locale][v.getMonth()]}</Text>
-                    <Text style={[t.labelMd, { color: c.primary }]}>{String(v.getHours()).padStart(2, "0")}:00 <Text style={{ color: c.outline }}>· {WEEK[locale][v.getDay()]}</Text></Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <GoldButton label={d.when.find} iconRight="arrow-forward" onPress={() => { setRange(when); router.navigate("/cars"); }} />
+        {/* Qidiruv va sanalar */}
+        <FadeIn delay={60} style={[s.px, { gap: 12 }]}>
+          <View style={s.search}>
+            <Icon name="search" size={20} color={c.onVariant} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={search}
+              placeholder={d.home.searchPh}
+              placeholderTextColor={c.onVariant}
+              style={s.searchText}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            {query ? <Pressable onPress={search} hitSlop={8}><Icon name="arrow-forward" size={18} /></Pressable> : null}
           </View>
-        </FadeIn>
-
-        {/* Tezkor tugmalar */}
-        <FadeIn delay={170} style={[s.px, { paddingVertical: 8, flexDirection: "row", gap: 12 }]}>
-          <GoldButton label={d.common.call} icon="call" style={{ flex: 1 }} onPress={() => Linking.openURL(site.phoneHref)} />
-          <DarkButton label="Telegram" icon="send" style={{ flex: 1 }} onPress={() => Linking.openURL(telegramHref).catch(() => {})} />
-        </FadeIn>
-
-        {/* Afzalliklar */}
-        <View style={[s.px, { paddingVertical: 8, flexDirection: "row", gap: 8 }]}>
-          {d.home.stats.map((x) => (
-            <View key={x.title} style={s.stat}>
-              <Icon name={x.icon as IconName} size={20} style={{ marginBottom: 4 }} />
-              <Text style={[t.labelSm, { fontFamily: f.display, fontSize: 11 }]} numberOfLines={1}>{x.title}</Text>
-              <Text style={[t.labelSm, { fontSize: 9, color: c.onVariant, textTransform: "uppercase", marginTop: 2 }]} numberOfLines={1}>{x.sub}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={[s.px, { marginTop: 8 }]}><OfflineBanner /></View>
-
-        {/* Ommabop avtomobillar */}
-        <View style={[s.px, { paddingTop: 16, paddingBottom: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
-            <Text style={[t.headlineSm, { flexShrink: 1 }]} numberOfLines={1}>{d.home.popular}</Text>
-            <Text style={s.countChip}>{cars.length}</Text>
-          </View>
-          <Pressable onPress={() => router.push("/cars")} style={{ flexDirection: "row", alignItems: "center" }} hitSlop={8}>
-            <Text style={[t.labelMd, { color: c.primary }]}>{d.home.all}</Text>
-            <Icon name="chevron-right" size={16} />
-          </Pressable>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={294} decelerationRate="fast" contentContainerStyle={{ paddingLeft: 16, paddingRight: 16, paddingVertical: 8, gap: 14 }}>
-          {cars.map((car) => <CarouselCard key={car.slug} car={car} d={d} />)}
-        </ScrollView>
-
-        {/* Maxsus talablar */}
-        <View style={[s.px, { paddingTop: 12, paddingBottom: 24 }]}>
-          <View style={s.help}>
-            <View style={{ flexDirection: "row", gap: 14 }}>
-              <View style={[s.circle32, { width: 44, height: 44, borderRadius: 22, backgroundColor: c.high }]}><Icon name="diversity-3" size={22} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={[t.headlineSm, { fontFamily: f.display, fontSize: 15, lineHeight: 20 }]}>{d.home.helpTitle}</Text>
-                <Text style={[t.bodySm, { fontSize: 12, lineHeight: 17, marginTop: 2 }]}>{d.home.helpText}</Text>
-                <Pressable onPress={() => Linking.openURL(site.phoneHref)} style={s.helpBtn}>
-                  <Text style={[t.labelSm, { fontFamily: f.display, color: c.primary, textTransform: "uppercase" }]}>{d.home.helpBtn}</Text>
-                  <Icon name="arrow-forward" size={14} />
+          <View style={s.dates}>
+            {(["start", "end"] as const).map((k) => {
+              const v = when[k];
+              return (
+                <Pressable key={k} onPress={() => setSheet(k)} style={({ pressed }) => [s.dateHalf, k === "end" && s.dateRight, pressed && { backgroundColor: c.container }]}>
+                  <View style={s.iconSq}><Icon name="calendar-month" size={16} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.dateLabel} numberOfLines={1}>{k === "start" ? st.pickup : st.ret}</Text>
+                    <Text style={s.dateValue} numberOfLines={1}>{v.getDate()} {MONTH[locale][v.getMonth()]}, {pad(v.getHours())}:00</Text>
+                  </View>
                 </Pressable>
-              </View>
+              );
+            })}
+          </View>
+          <GoldButton label={d.when.find} iconRight="arrow-forward" onPress={() => { setRange(when); router.navigate("/cars"); }} />
+        </FadeIn>
+
+        <View style={s.px}><OfflineBanner /></View>
+
+        {/* Toifalar */}
+        <View style={{ gap: 12 }}>
+          <Text style={[t.section, s.px]}>{d.home.categories}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+            {[...classes.map((k) => [k, d.carClass[k]] as const), ...(hasSuv ? [["SUV", "SUV"] as const] : [])].map(([k, label]) => (
+              <Pressable key={k} onPress={() => router.navigate({ pathname: "/cars", params: { cls: k, at: String(Date.now()) } })} style={({ pressed }) => [s.chip, pressed && { borderColor: "rgba(212,175,55,0.4)" }]}>
+                <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }}>{label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Mashhur avtomobillar */}
+        <View style={{ gap: 16 }}>
+          <View style={[s.px, { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }]}>
+            <Text style={s.h2}>{d.home.famous}</Text>
+            <Pressable onPress={() => router.navigate("/cars")} hitSlop={8}>
+              <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.primary }}>{d.home.all}</Text>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={316} decelerationRate="fast" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 8, gap: 16 }}>
+            {cars.map((car) => <CarouselCard key={car.slug} car={car} d={d} />)}
+          </ScrollView>
+        </View>
+
+        {/* Aloqa */}
+        <View style={[s.px, { gap: 12 }]}>
+          <Text style={t.section}>{d.home.helpTitle}</Text>
+          <PressScale onPress={() => Linking.openURL(site.phoneHref)} style={s.help} scaleTo={0.98}>
+            <View style={s.iconSqLg}><Icon name="support-agent" size={22} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: f.display, fontSize: 15, color: c.onSurface }}>{d.home.helpBtn}</Text>
+              <Text style={{ fontFamily: f.body, fontSize: 12, lineHeight: 17, color: c.onVariant, marginTop: 2 }}>{d.home.helpText}</Text>
             </View>
+            <Icon name="chevron-right" size={20} color={c.onVariant} />
+          </PressScale>
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <GoldButton label={d.common.call} icon="call" style={{ flex: 1 }} onPress={() => Linking.openURL(site.phoneHref)} />
+            <DarkButton label="Telegram" icon="send" style={{ flex: 1 }} onPress={() => Linking.openURL(telegramHref).catch(() => {})} />
           </View>
         </View>
       </ScrollView>
-      <DateSheet
+      <RangeSheet
         visible={sheet !== null}
-        title={sheet === "end" ? d.when.ret : d.when.pickup}
-        value={sheet === "end" ? when.end : when.start}
-        onChange={(v) => setWhen((w) => (sheet === "end" ? { ...w, end: v } : { start: v, end: w.end <= v ? new Date(v.getTime() + 86_400_000) : w.end }))}
+        focus={sheet ?? "start"}
+        start={when.start}
+        end={when.end}
+        onApply={(start, end) => setWhen({ start, end })}
         onClose={() => setSheet(null)}
-        minDay={sheet === "end" ? when.start : today}
         locale={locale}
         d={d}
       />
@@ -175,18 +141,18 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  px: { paddingHorizontal: 16 },
-  when: { backgroundColor: c.low, borderRadius: 20, padding: 14, gap: 12, borderWidth: 1, borderColor: c.goldHairline },
-  whenBox: { flex: 1, backgroundColor: c.container, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: c.hairline },
-  daysChip: { ...t.labelMd, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
-  glassPill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: "rgba(255,255,255,0.15)" },
-  promo: { borderRadius: 20, overflow: "hidden", backgroundColor: c.low, borderWidth: 1, borderColor: c.goldHairline },
-  heroCta: { position: "absolute", top: 14, right: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
-  promoFoot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 14, backgroundColor: c.low },
-  circle32: { width: 32, height: 32, borderRadius: 16, backgroundColor: c.highest, alignItems: "center", justifyContent: "center" },
-  stat: { flex: 1, backgroundColor: c.low, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: c.hairline, alignItems: "center", justifyContent: "center" },
-  countChip: { ...t.labelSm, fontFamily: f.display, color: c.primary, backgroundColor: c.high, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
-  help: { backgroundColor: c.low, borderRadius: 18, padding: 16, overflow: "hidden", borderWidth: 1, borderColor: c.goldHairline },
-  glow: { position: "absolute", right: -24, bottom: -24, width: 112, height: 112, borderRadius: 56, backgroundColor: "rgba(232,193,118,0.08)" },
-  helpBtn: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginTop: 12, backgroundColor: c.high, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  px: { paddingHorizontal: 20 },
+  h1: { fontFamily: f.display, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, color: c.onSurface },
+  h2: { fontFamily: f.display, fontSize: 20, letterSpacing: -0.4, color: c.onSurface },
+  search: { flexDirection: "row", alignItems: "center", gap: 12, height: 56, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, paddingHorizontal: 16 },
+  searchText: { flex: 1, height: "100%", fontFamily: f.body, fontSize: 14, color: c.onSurface, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
+  dates: { flexDirection: "row", borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, overflow: "hidden", ...shadowSoft },
+  dateHalf: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  dateRight: { borderLeftWidth: 1, borderLeftColor: c.hairline },
+  iconSq: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
+  iconSqLg: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
+  dateLabel: { fontFamily: f.body, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: c.onVariant },
+  dateValue: { fontFamily: f.display, fontSize: 14, color: c.onSurface },
+  chip: { height: 40, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
+  help: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 24, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low },
 });

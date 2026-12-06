@@ -2,39 +2,39 @@ import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { isActive } from "../../components/BookingCards";
+import { ActiveBookingCard, BookingRow, BookingTabs, isActive } from "../../components/BookingCards";
 import { PriceLine } from "../../components/CarCards";
 import { askSource, pickPhoto } from "../../components/DocsPicker";
-import { BrandHeader } from "../../components/Header";
+import { PageHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { DarkButton, FadeIn, GoldButton, Icon, PressScale, SectionTitle, type IconName } from "../../components/ui";
+import { DarkButton, FadeIn, GoldButton, Icon, PressScale, type IconName } from "../../components/ui";
 import type { CustomerStatus } from "../../lib/api";
 import { authText } from "../../lib/authText";
 import { formatPhoneLocal } from "../../lib/format";
-import type { Locale } from "../../lib/i18n";
+import { apiLocale, type Locale } from "../../lib/i18n";
 import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { site, telegramHref, whatsappHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { c, f, shadowSoft, t } from "../../lib/theme";
 
 const DOC_STATUS_STYLE: Record<CustomerStatus, { color: string; bg: string; icon: IconName }> = {
-  NONE: { color: c.outline, bg: c.high, icon: "upload-file" },
-  PENDING: { color: c.secondary, bg: "rgba(91,67,5,0.6)", icon: "hourglass-top" },
-  VERIFIED: { color: c.green, bg: "rgba(52,211,153,0.14)", icon: "verified" },
-  REJECTED: { color: c.error, bg: "rgba(255,180,171,0.1)", icon: "error-outline" },
+  NONE: { color: c.onVariant, bg: c.container, icon: "upload-file" },
+  PENDING: { color: c.primary, bg: c.goldTint, icon: "hourglass-top" },
+  VERIFIED: { color: c.green, bg: "rgba(61,214,140,0.12)", icon: "verified" },
+  REJECTED: { color: c.error, bg: "rgba(229,72,77,0.12)", icon: "error-outline" },
 };
 
-/** Profil ichidagi bosiladigan qator (menyu elementi) */
-function Row({ icon, title, sub, right, onPress, danger }: { icon: IconName; title: string; sub?: string; right?: ReactNode; onPress?: () => void; danger?: boolean }) {
+/** v0: sozlamalar ro'yxatidagi qator (ikonka kvadratda, o'ngda strelka) */
+function Row({ icon, title, sub, right, onPress, danger, first }: { icon: IconName; title: string; sub?: string; right?: ReactNode; onPress?: () => void; danger?: boolean; first?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: c.high }]}>
-      <View style={[s.rowIcon, danger && { backgroundColor: "rgba(255,180,171,0.1)" }]}><Icon name={icon} size={20} color={danger ? c.error : c.primary} /></View>
+    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [s.row, !first && s.rowLine, pressed && { backgroundColor: c.container }]}>
+      <View style={s.rowIcon}><Icon name={icon} size={17} color={danger ? c.error : c.primary} /></View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[t.labelLg, danger && { color: c.error }]} numberOfLines={1}>{title}</Text>
-        {sub ? <Text style={[t.bodySm, { fontSize: 12 }]} numberOfLines={1}>{sub}</Text> : null}
+        <Text style={{ fontFamily: f.body, fontSize: 14, color: danger ? c.error : c.onSurface }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }} numberOfLines={1}>{sub}</Text> : null}
       </View>
-      {right ?? (onPress ? <Icon name="chevron-right" size={22} color={c.outline} /> : null)}
+      {right ?? (onPress ? <Icon name="chevron-right" size={18} color={c.onVariant} /> : null)}
     </Pressable>
   );
 }
@@ -50,6 +50,7 @@ export default function ProfileScreen() {
   const [err, setErr] = useState<"name" | "phone" | null>(null);
   const [uploading, setUploading] = useState<"LICENSE" | "PASSPORT" | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"active" | "history">("active");
 
   useEffect(() => { setName(profile.name); setPhone(profile.phone); }, [profile]);
   useFocusEffect(useCallback(() => { if (ready) refreshInfo(); }, [ready, refreshInfo]));
@@ -105,222 +106,220 @@ export default function ProfileScreen() {
   const initials = profile.name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   const st = DOC_STATUS_STYLE[docStatus];
 
+  const active = bookings.filter(isActive).sort((x, y) => +new Date(x.start) - +new Date(y.start));
+  const history = bookings.filter((x) => !isActive(x));
+  const shown = (tab === "active" ? active : history).slice(0, 3);
+  const langs: [Locale, string][] = [["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]];
+  const web = (path: string) => Linking.openURL(`${site.website}/${apiLocale(locale)}/${path}`).catch(() => {});
+
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <BrandHeader />
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
-        {/* Akkauntga kirish taklifi */}
-        {showLogin ? (
-          <FadeIn style={s.loginCard}>
-            <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-              <View style={s.loginIcon}><Icon name="account-circle" size={28} /></View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[t.headlineSm, { fontFamily: f.display }]}>{a.cardTitle}</Text>
-                <Text style={[t.bodySm, { fontSize: 12 }]}>{a.cardText}</Text>
-              </View>
-            </View>
-            <GoldButton label={a.cardBtn} icon="login" onPress={() => router.push("/login")} />
-          </FadeIn>
-        ) : null}
-
-        {/* Shaxsiy ma'lumotlar */}
-        {hasProfile || showForm ? <FadeIn style={s.headCard}>
-          {showForm ? (
-            <View style={{ gap: 12 }}>
-              <Text style={[t.headlineSm, { fontFamily: f.display }]}>{d.profile.title}</Text>
-              <Text style={t.bodySm}>{d.profile.hint}</Text>
-              <View style={[s.input, err === "name" && s.inputErr]}>
-                <Icon name="person" size={20} color={c.outline} />
-                <TextInput value={name} onChangeText={(v) => { setName(v); if (err === "name") setErr(null); }} placeholder={d.form.namePh} placeholderTextColor={c.outline} style={s.text} autoComplete="name" textContentType="name" maxLength={80} />
-              </View>
-              {err === "name" ? <Text style={s.err}>{d.profile.errName}</Text> : null}
-              <View style={[s.input, err === "phone" && s.inputErr, !!account && { opacity: 0.6 }]}>
-                <Text style={[t.labelMd, { fontFamily: f.display, color: c.primary }]}>+998</Text>
-                <TextInput
-                  editable={!account}
-                  value={formatPhoneLocal(phone)}
-                  onChangeText={(v) => { setPhone(v.replace(/\D/g, "").replace(/^998(?=\d{9})/, "").slice(0, 9)); if (err === "phone") setErr(null); }}
-                  placeholder="90 123 45 67" placeholderTextColor={c.outline} keyboardType="phone-pad" style={s.text} autoComplete="tel" textContentType="telephoneNumber"
-                />
-              </View>
-              {err === "phone" ? <Text style={s.err}>{d.profile.errPhone}</Text> : null}
-              {account ? <Text style={[t.labelSm, { color: c.outline, letterSpacing: 0.2 }]}>{a.phoneLocked}</Text> : null}
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                {editing && hasProfile ? <DarkButton label={d.profile.cancel} onPress={() => { setEditing(false); setErr(null); setName(profile.name); setPhone(profile.phone); }} style={{ flex: 1 }} /> : null}
-                <GoldButton label={d.profile.save} icon="check" onPress={save} style={{ flex: 1 }} />
-              </View>
-            </View>
-          ) : (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-              <Pressable onPress={changeAvatar} accessibilityLabel={d.account.changePhoto} style={s.avatar}>
-                {avatar ? <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text style={s.avatarText}>{initials || "BR"}</Text>}
-                <View style={s.camBadge}><Icon name="photo-camera" size={12} color={c.onPrimary} /></View>
-              </Pressable>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[t.headlineSm, { fontFamily: f.display }]} numberOfLines={1}>{profile.name || d.profile.guest}</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Text style={t.bodySm}>+998 {formatPhoneLocal(profile.phone)}</Text>
-                  {account ? <Icon name="verified-user" size={14} color={c.green} /> : null}
+      <PageHeader title={d.profile.title} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 20, gap: 32, paddingBottom: TAB_BAR_SPACE }} keyboardShouldPersistTaps="handled">
+        <View style={{ gap: 16 }}>
+          {/* Akkauntga kirish taklifi */}
+          {showLogin ? (
+            <FadeIn style={s.headCard}>
+              <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
+                <View style={s.avatar}><Icon name="person" size={26} /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.name}>{a.cardTitle}</Text>
+                  <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant }}>{a.cardText}</Text>
                 </View>
-                {docStatus === "VERIFIED" ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
-                    <Icon name="verified" size={14} color={c.green} />
-                    <Text style={[t.labelSm, { color: c.green }]}>{d.form.docsVerified}</Text>
-                  </View>
-                ) : null}
               </View>
-              <Pressable accessibilityLabel={d.profile.edit} onPress={() => setEditing(true)} style={s.iconBtn} hitSlop={6}>
-                <Icon name="edit" size={18} />
+              <GoldButton label={a.cardBtn} icon="login" height={48} onPress={() => router.push("/login")} />
+            </FadeIn>
+          ) : null}
+
+          {/* Profil kartasi / tahrirlash */}
+          {hasProfile || showForm ? <FadeIn style={s.headCard}>
+            {showForm ? (
+              <View style={{ gap: 12 }}>
+                <Text style={s.name}>{d.profile.title}</Text>
+                <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant }}>{d.profile.hint}</Text>
+                <TextInput value={name} onChangeText={(v) => { setName(v); if (err === "name") setErr(null); }} placeholder={d.form.namePh} placeholderTextColor={c.onVariant} style={[s.input, s.text, err === "name" && s.inputErr]} autoComplete="name" textContentType="name" maxLength={80} />
+                {err === "name" ? <Text style={s.err}>{d.profile.errName}</Text> : null}
+                <View style={[s.input, { flexDirection: "row", alignItems: "center", gap: 10 }, err === "phone" && s.inputErr, !!account && { opacity: 0.6 }]}>
+                  <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }}>+998</Text>
+                  <TextInput
+                    editable={!account}
+                    value={formatPhoneLocal(phone)}
+                    onChangeText={(v) => { setPhone(v.replace(/\D/g, "").replace(/^998(?=\d{9})/, "").slice(0, 9)); if (err === "phone") setErr(null); }}
+                    placeholder="90 123 45 67" placeholderTextColor={c.onVariant} keyboardType="phone-pad" style={[s.text, { flex: 1, height: "100%" }]} autoComplete="tel" textContentType="telephoneNumber"
+                  />
+                </View>
+                {err === "phone" ? <Text style={s.err}>{d.profile.errPhone}</Text> : null}
+                {account ? <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }}>{a.phoneLocked}</Text> : null}
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  {editing && hasProfile ? <DarkButton label={d.profile.cancel} height={48} onPress={() => { setEditing(false); setErr(null); setName(profile.name); setPhone(profile.phone); }} style={{ flex: 1 }} /> : null}
+                  <GoldButton label={d.profile.save} icon="check" height={48} onPress={save} style={{ flex: 1 }} />
+                </View>
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                <Pressable onPress={changeAvatar} accessibilityLabel={d.account.changePhoto} style={s.avatar}>
+                  {avatar ? <Image source={{ uri: avatar }} style={[StyleSheet.absoluteFill, { borderRadius: 32 }]} contentFit="cover" /> : <Text style={s.avatarText}>{initials || "BR"}</Text>}
+                </Pressable>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Pressable onPress={() => setEditing(true)} style={{ flexDirection: "row", alignItems: "center", gap: 6 }} hitSlop={6}>
+                    <Text style={s.name} numberOfLines={1}>{profile.name || d.profile.guest}</Text>
+                    <Icon name="edit" size={13} color={c.onVariant} />
+                  </Pressable>
+                  <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant, fontVariant: ["tabular-nums"] }}>+998 {formatPhoneLocal(profile.phone)}</Text>
+                  {account || docStatus === "VERIFIED" ? (
+                    <Text style={s.badge}>{docStatus === "VERIFIED" ? d.form.docsVerified : a.verified}</Text>
+                  ) : null}
+                </View>
+                <Pressable onPress={() => router.navigate("/bookings")} style={{ alignItems: "flex-end" }}>
+                  <Text style={{ fontFamily: f.display, fontSize: 20, color: c.onSurface, fontVariant: ["tabular-nums"] }}>{bookings.length}</Text>
+                  <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }}>{d.tabs.bookings}</Text>
+                </Pressable>
+              </View>
+            )}
+          </FadeIn> : null}
+        </View>
+
+        {/* Mening bronlarim */}
+        <View style={{ gap: 12 }}>
+          <Text style={t.section}>{d.profile.myBookings}</Text>
+          <BookingTabs tab={tab} setTab={setTab} active={active.length} history={history.length} d={d} />
+          {shown.length ? (
+            shown.map((b) => (tab === "active" ? <ActiveBookingCard key={b.code} b={b} d={d} /> : <BookingRow key={b.code} b={b} d={d} />))
+          ) : (
+            <View style={s.empty}>
+              <Text style={{ fontFamily: f.body, fontSize: 14, color: c.onVariant, textAlign: "center" }}>{tab === "active" ? d.bookingsTab.noActive : d.bookingsTab.noHistory}</Text>
+              <Pressable onPress={() => router.navigate("/cars")} style={s.smallGold}>
+                <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onPrimary }}>{d.profile.pickCar}</Text>
               </Pressable>
             </View>
           )}
-        </FadeIn> : null}
-
-        {/* Tezkor ko'rsatkichlar */}
-        <FadeIn delay={60} style={{ flexDirection: "row", gap: 10 }}>
-          <PressScale onPress={() => router.navigate("/bookings")} style={s.stat} flex>
-            <Icon name="event-note" size={22} />
-            <Text style={s.statNum}>{bookings.length}</Text>
-            <Text style={[t.labelSm, { color: c.onVariant }]} numberOfLines={1}>{d.tabs.bookings}{activeCount ? ` · ${activeCount} ${d.account.activeCount}` : ""}</Text>
-          </PressScale>
-          <PressScale onPress={() => router.navigate("/cars")} style={s.stat} flex>
-            <Icon name="favorite" size={22} color="#FF6B6B" />
-            <Text style={s.statNum}>{favCars.length}</Text>
-            <Text style={[t.labelSm, { color: c.onVariant }]} numberOfLines={1}>{d.account.favorites}</Text>
-          </PressScale>
-        </FadeIn>
+        </View>
 
         {/* Mening hujjatlarim */}
-        <FadeIn delay={120} style={s.card}>
-          <SectionTitle
-            title={d.account.docsTitle}
-            right={
-              <View style={[s.pill, { backgroundColor: st.bg }]}>
-                <Icon name={st.icon} size={13} color={st.color} />
-                <Text style={[t.labelSm, { color: st.color }]}>{d.account.docStatus[docStatus]}</Text>
-              </View>
-            }
-          />
-          <Text style={[t.bodySm, { fontSize: 12 }]}>{docStatus === "REJECTED" && info?.adminNote ? info.adminNote : d.account.docsHint}</Text>
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={t.section}>{d.account.docsTitle}</Text>
+            <Text style={[s.badge, { marginTop: 0, color: st.color, backgroundColor: st.bg }]}>{d.account.docStatus[docStatus]}</Text>
+          </View>
           <View style={{ flexDirection: "row", gap: 10 }}>
             {(["LICENSE", "PASSPORT"] as const).map((k) => {
               const done = hasDoc(k);
               return (
-                <Pressable key={k} onPress={() => uploading === null && uploadDoc(k)} style={({ pressed }) => [s.docBox, done && { borderColor: c.goldBorder, borderStyle: "solid" }, pressed && { backgroundColor: c.high }]}>
-                  {uploading === k ? <ActivityIndicator color={c.primary} /> : <Icon name={done ? "check-circle" : "badge"} size={24} color={done ? c.green : c.primary} />}
-                  <Text style={[t.labelLg, { fontFamily: f.displaySemi }]}>{k === "LICENSE" ? d.form.docLicense : d.form.docPassport}</Text>
-                  <Text style={[t.labelSm, { color: c.onVariant }]}>{uploading === k ? d.form.docUploading : done ? d.form.docChange : d.account.docAdd}</Text>
+                <Pressable key={k} onPress={() => uploading === null && uploadDoc(k)} style={({ pressed }) => [s.docBox, done && { borderStyle: "solid", borderColor: c.goldBorder }, pressed && { backgroundColor: c.container }]}>
+                  <View style={s.rowIcon}>{uploading === k ? <ActivityIndicator color={c.primary} /> : <Icon name={done ? "check-circle" : "upload-file"} size={18} color={done ? c.green : c.primary} />}</View>
+                  <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface }}>{k === "LICENSE" ? d.form.docLicense : d.form.docPassport}</Text>
+                  <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }}>{uploading === k ? d.form.docUploading : done ? d.form.docChange : d.account.docAdd}</Text>
                 </Pressable>
               );
             })}
           </View>
+          <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant }}>{docStatus === "REJECTED" && info?.adminNote ? info.adminNote : d.account.docsHint}</Text>
           {docError ? <Text style={s.err}>{docError}</Text> : null}
-          <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start" }}>
-            <Icon name="lock-outline" size={14} color={c.outline} />
-            <Text style={[t.labelSm, { color: c.outline, flex: 1 }]}>{d.form.docPrivacy}</Text>
-          </View>
-        </FadeIn>
+        </View>
 
         {/* Sevimli mashinalar */}
-        <FadeIn delay={170} style={s.card}>
-          <SectionTitle title={d.account.favorites} />
+        <View style={{ gap: 12 }}>
+          <Text style={t.section}>{d.account.favorites}</Text>
           {favCars.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 12, paddingHorizontal: 20 }}>
               {favCars.map((car) => (
                 <PressScale key={car.slug} onPress={() => router.push(`/car/${car.slug}`)} style={s.fav}>
-                  <Image source={carImage(car.images[0])} style={{ width: "100%", height: 84, borderRadius: 10 }} contentFit="cover" transition={200} />
-                  <Text style={[t.labelLg, { marginTop: 8 }]} numberOfLines={1}>{car.brand} {car.model}</Text>
-                  <PriceLine value={car.pricePerDay} d={d} size={13} />
+                  <Image source={carImage(car.images[0])} style={{ width: "100%", aspectRatio: 4 / 3 }} contentFit="cover" transition={200} />
+                  <View style={{ padding: 12, gap: 4 }}>
+                    <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onSurface }} numberOfLines={1}>{car.brand} {car.model}</Text>
+                    <PriceLine value={car.pricePerDay} d={d} size={13} />
+                  </View>
                 </PressScale>
               ))}
             </ScrollView>
           ) : (
-            <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
-              <Icon name="favorite-border" size={22} color={c.outline} />
-              <Text style={[t.bodySm, { flex: 1, fontSize: 12 }]}>{d.account.noFavorites}</Text>
+            <View style={[s.empty, { paddingVertical: 24 }]}>
+              <Icon name="favorite-border" size={20} color={c.onVariant} />
+              <Text style={{ fontFamily: f.body, fontSize: 13, color: c.onVariant, textAlign: "center" }}>{d.account.noFavorites}</Text>
             </View>
           )}
-        </FadeIn>
+        </View>
 
-        {/* Menyu */}
-        <FadeIn delay={220} style={s.menu}>
-          <Row icon="redeem" title={d.account.bonus} right={soon} />
-          <Row icon="credit-card" title={d.account.cards} sub={d.account.cardsSub} right={soon} />
-          <Row icon="support-agent" title={d.account.support} sub={d.account.supportSub} onPress={() => router.push("/support")} />
-        </FadeIn>
-
-        {/* Tezkor aloqa */}
-        <FadeIn delay={260} style={{ flexDirection: "row", gap: 8 }}>
-          {([
-            ["call", d.common.call, site.phoneHref],
-            ["send", "Telegram", telegramHref],
-            ["chat", "WhatsApp", whatsappHref],
-          ] as [IconName, string, string][]).map(([icon, label, href]) => (
-            <PressScale key={label} onPress={() => Linking.openURL(href).catch(() => {})} style={s.helpBtn} flex>
-              <Icon name={icon} size={20} />
-              <Text style={[t.labelMd, { fontSize: 11 }]} numberOfLines={1}>{label}</Text>
-            </PressScale>
-          ))}
-        </FadeIn>
+        {/* Til */}
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name="language" size={15} color={c.onVariant} />
+            <Text style={t.section}>{d.account.language}</Text>
+          </View>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {langs.map(([l, label]) => {
+              const on = locale === l;
+              return (
+                <Pressable key={l} onPress={() => setLocale(l)} style={[s.lang, on && s.langOn]}>
+                  <Text style={{ fontFamily: f.bodyMed, fontSize: 12, color: on ? c.onSurface : c.onVariant, flexShrink: 1 }} numberOfLines={1}>{label}</Text>
+                  <Text style={[s.langCode, on ? { backgroundColor: c.primary, color: c.onPrimary } : { backgroundColor: c.container, color: c.onVariant }]}>{l.toUpperCase()}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         {/* Sozlamalar */}
-        <FadeIn delay={300} style={s.card}>
-          <SectionTitle title={d.account.settings} />
-          <View style={{ gap: 8 }}>
-            <Text style={[t.labelMd, { color: c.onVariant, textTransform: "uppercase" }]}>{d.account.language}</Text>
-            <View style={s.segment}>
-              {(["uz", "ru", "en"] as Locale[]).map((l) => (
-                <Pressable key={l} onPress={() => setLocale(l)} style={[s.segItem, locale === l && s.segOn]}>
-                  <Text style={[t.labelLg, { fontFamily: f.display, color: locale === l ? c.onPrimary : c.onVariant }]}>{l.toUpperCase()}</Text>
-                </Pressable>
-              ))}
-            </View>
+        <View style={{ gap: 12 }}>
+          <Text style={t.section}>{d.account.settings}</Text>
+          <View style={s.menu}>
+            <Row first icon="notifications-active" title={d.account.push} sub={d.account.pushSub} right={<Switch value={pushEnabled} onValueChange={setPushEnabled} trackColor={{ false: c.highest, true: c.primary }} thumbColor="#FFFFFF" />} />
+            <Row icon="credit-card" title={d.account.cards} sub={d.account.cardsSub} right={soon} />
+            <Row icon="redeem" title={d.account.bonus} right={soon} />
+            <Row icon="description" title={d.account.terms} onPress={() => web("terms")} />
+            <Row icon="support-agent" title={d.account.support} sub={d.account.supportSub} onPress={() => router.push("/support")} />
           </View>
-          <View style={[s.row, { paddingHorizontal: 0, backgroundColor: "transparent" }]}>
-            <View style={s.rowIcon}><Icon name="notifications-active" size={20} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={t.labelLg}>{d.account.push}</Text>
-              <Text style={[t.bodySm, { fontSize: 12 }]}>{d.account.pushSub}</Text>
-            </View>
-            <Switch value={pushEnabled} onValueChange={setPushEnabled} trackColor={{ false: c.highest, true: c.primaryContainer }} thumbColor={pushEnabled ? c.primaryFixed : c.outline} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {([
+              ["call", d.common.call, site.phoneHref],
+              ["send", "Telegram", telegramHref],
+              ["chat", "WhatsApp", whatsappHref],
+            ] as [IconName, string, string][]).map(([icon, label, href]) => (
+              <PressScale key={label} onPress={() => Linking.openURL(href).catch(() => {})} style={s.helpBtn} flex>
+                <Icon name={icon} size={18} />
+                <Text style={{ fontFamily: f.bodyMed, fontSize: 12, color: c.onSurface }} numberOfLines={1}>{label}</Text>
+              </PressScale>
+            ))}
           </View>
-        </FadeIn>
-
-        {hasProfile || bookings.length || favorites.length ? (
-          <FadeIn delay={340} style={s.menu}>
-            <Row icon="logout" title={d.account.logout} onPress={logout} danger />
-            {account ? <Row icon="delete-outline" title={a.deleteAccount} onPress={deleteAccount} danger /> : null}
-          </FadeIn>
-        ) : null}
+          {hasProfile || bookings.length || favorites.length || account ? (
+            <Pressable onPress={logout} style={({ pressed }) => [s.logout, pressed && { backgroundColor: c.low }]}>
+              <Icon name="logout" size={17} color={c.error} />
+              <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.error }}>{d.account.logout}</Text>
+            </Pressable>
+          ) : null}
+          {account ? (
+            <Pressable onPress={deleteAccount} style={{ alignSelf: "center", padding: 8 }}>
+              <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant, textDecorationLine: "underline" }}>{a.deleteAccount}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  loginCard: { backgroundColor: c.low, borderRadius: 22, padding: 16, gap: 14, borderWidth: 1, borderColor: c.goldBorder },
-  loginIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
-  headCard: { backgroundColor: c.low, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: c.goldHairline },
-  card: { backgroundColor: c.low, borderRadius: 20, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline },
-  menu: { backgroundColor: c.low, borderRadius: 20, padding: 6, gap: 2, borderWidth: 1, borderColor: c.hairline },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.goldTint, borderWidth: 2, borderColor: c.goldBorder, alignItems: "center", justifyContent: "center", overflow: "visible" },
-  avatarText: { fontFamily: f.display, fontSize: 22, color: c.primary },
-  camBadge: { position: "absolute", right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: c.low },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.high, alignItems: "center", justifyContent: "center" },
-  input: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.container, borderRadius: 12, paddingHorizontal: 14, minHeight: 52, borderWidth: 1, borderColor: "transparent" },
+  headCard: { backgroundColor: c.low, borderRadius: 24, padding: 16, gap: 16, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.container, borderWidth: 2, borderColor: c.primary, alignItems: "center", justifyContent: "center" },
+  avatarText: { fontFamily: f.display, fontSize: 20, color: c.primary },
+  name: { fontFamily: f.display, fontSize: 16, color: c.onSurface, flexShrink: 1 },
+  badge: { alignSelf: "flex-start", marginTop: 8, fontFamily: f.bodyMed, fontSize: 11, color: c.primary, backgroundColor: "rgba(212,175,55,0.15)", paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  input: { height: 52, backgroundColor: c.surface, borderRadius: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: c.hairline },
   inputErr: { borderColor: c.error },
-  text: { flex: 1, fontFamily: f.body, fontSize: 15, color: c.onSurface, paddingVertical: 12, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
-  err: { fontFamily: f.body, fontSize: 12.5, color: c.error },
-  stat: { flex: 1, backgroundColor: c.low, borderRadius: 18, padding: 14, gap: 2, borderWidth: 1, borderColor: c.hairline },
-  statNum: { fontFamily: f.extra, fontSize: 24, color: c.onSurface, marginTop: 4 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  docBox: { flex: 1, height: 108, borderRadius: 14, backgroundColor: c.container, borderWidth: 1, borderStyle: "dashed", borderColor: c.highest, alignItems: "center", justifyContent: "center", gap: 4 },
-  fav: { width: 150, backgroundColor: c.container, borderRadius: 14, padding: 8, paddingBottom: 10 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14 },
-  rowIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
-  soon: { ...t.labelSm, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden", textTransform: "uppercase" },
-  helpBtn: { flex: 1, alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 12, borderRadius: 14, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline },
-  segment: { flexDirection: "row", backgroundColor: c.container, borderRadius: 999, padding: 4 },
-  segItem: { flex: 1, alignItems: "center", paddingVertical: 9, borderRadius: 999 },
-  segOn: { backgroundColor: c.primary },
+  text: { fontFamily: f.body, fontSize: 14, color: c.onSurface, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
+  err: { fontFamily: f.body, fontSize: 12, color: c.error },
+  empty: { alignItems: "center", gap: 16, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.14)", paddingVertical: 40, paddingHorizontal: 24 },
+  smallGold: { height: 44, paddingHorizontal: 20, borderRadius: 12, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
+  docBox: { flex: 1, borderRadius: 16, backgroundColor: c.low, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.14)", padding: 16, gap: 6 },
+  fav: { width: 168, backgroundColor: c.low, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: c.hairline },
+  lang: { flex: 1, height: 56, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 10, gap: 4 },
+  langOn: { borderColor: c.primary, backgroundColor: "rgba(212,175,55,0.10)" },
+  langCode: { flexShrink: 0, fontFamily: f.display, fontSize: 10, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: "hidden" },
+  menu: { backgroundColor: c.low, borderRadius: 24, overflow: "hidden", borderWidth: 1, borderColor: c.hairline },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  rowLine: { borderTopWidth: 1, borderTopColor: c.hairline },
+  rowIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
+  soon: { fontFamily: f.bodyMed, fontSize: 10, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
+  helpBtn: { flex: 1, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 16, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline },
+  logout: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 16, borderWidth: 1, borderColor: c.hairline },
 });

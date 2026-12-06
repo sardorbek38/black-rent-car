@@ -1,14 +1,14 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { ActiveBookingCard, BookingRow, isActive } from "../../components/BookingCards";
-import { BrandHeader } from "../../components/Header";
+import { ActiveBookingCard, BookingRow, BookingTabs, isActive } from "../../components/BookingCards";
+import { PageHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { FadeIn, GoldButton, Icon, IconCircle, SectionTitle } from "../../components/ui";
+import { FadeIn, Icon } from "../../components/ui";
 import { authText } from "../../lib/authText";
 import { useProfile } from "../../lib/profile";
 import { useStore } from "../../lib/store";
-import { c, t } from "../../lib/theme";
+import { c, f } from "../../lib/theme";
 
 // Bronlarim: faol buyurtmalar (qolgan vaqt, kvitansiya) va yakunlangan ijaralar tarixi
 export default function MyBookings() {
@@ -20,54 +20,51 @@ export default function MyBookings() {
 
   const active = bookings.filter(isActive).sort((a, b) => +new Date(a.start) - +new Date(b.start));
   const history = bookings.filter((b) => !isActive(b));
+  const [tab, setTab] = useState<"active" | "history">("active");
+  const list = tab === "active" ? active : history;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <BrandHeader />
+      <PageHeader title={d.profile.myBookings} />
       <ScrollView
-        contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: TAB_BAR_SPACE }}
+        contentContainerStyle={{ paddingHorizontal: 20, gap: 16, paddingBottom: TAB_BAR_SPACE }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reload} tintColor={c.primary} colors={[c.primary]} progressBackgroundColor={c.low} />}
       >
-        <FadeIn>
-          <Text style={t.headlineLgMobile}>{d.bookingsTab.title}</Text>
-          <Text style={[t.bodySm, { marginTop: 2 }]}>{d.bookingsTab.sub}</Text>
-        </FadeIn>
+        <BookingTabs tab={tab} setTab={setTab} active={active.length} history={history.length} d={d} />
 
         {failed && bookings.length ? (
           <Pressable onPress={reload} style={s.warn}>
-            <Icon name="wifi-off" size={16} color={c.secondary} />
-            <Text style={[t.bodySm, { flex: 1, color: c.secondary, fontSize: 12 }]}>{d.profile.loadError}</Text>
-            <Text style={[t.labelMd, { color: c.primary, textDecorationLine: "underline" }]}>{d.common.retry}</Text>
+            <Icon name="wifi-off" size={16} />
+            <Text style={{ flex: 1, fontFamily: f.body, color: c.onVariant, fontSize: 12 }}>{d.profile.loadError}</Text>
+            <Text style={{ fontFamily: f.bodyMed, fontSize: 12, color: c.primary }}>{d.common.retry}</Text>
           </Pressable>
         ) : null}
 
-        {ready && !bookings.length ? (
-          <FadeIn delay={80} style={s.empty}>
-            <IconCircle name="event-note" size={64} iconSize={30} bg={c.container} />
-            <Text style={[t.headlineSm, { textAlign: "center" }]}>{d.profile.noBookings}</Text>
-            <Text style={[t.bodySm, { textAlign: "center", maxWidth: 280 }]}>{d.profile.noBookingsText}</Text>
-            <GoldButton label={d.profile.pickCar} iconRight="arrow-forward" onPress={() => router.navigate("/cars")} style={{ alignSelf: "stretch", marginTop: 6 }} />
-            {!account ? (
-              <Pressable onPress={() => router.push("/login")} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
-                <Icon name="login" size={16} />
-                <Text style={[t.labelLg, { color: c.primary }]}>{authText(locale).bookingsHint}</Text>
+        {ready && !list.length ? (
+          <FadeIn style={s.empty}>
+            <Text style={{ fontFamily: f.body, fontSize: 14, color: c.onVariant, textAlign: "center" }}>{tab === "active" ? d.bookingsTab.noActive : d.bookingsTab.noHistory}</Text>
+            <Pressable onPress={() => router.navigate("/cars")} style={s.smallGold}>
+              <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onPrimary }}>{d.profile.pickCar}</Text>
+            </Pressable>
+            {!account && !bookings.length ? (
+              <Pressable onPress={() => router.push("/login")} hitSlop={6} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Icon name="login" size={15} />
+                <Text style={{ fontFamily: f.bodyMed, fontSize: 13, color: c.primary }}>{authText(locale).bookingsHint}</Text>
               </Pressable>
             ) : null}
           </FadeIn>
         ) : null}
 
-        {bookings.length ? <SectionTitle title={d.bookingsTab.active} /> : null}
-        {bookings.length && !active.length ? <Text style={t.bodySm}>{d.bookingsTab.noActive}</Text> : null}
-        {active.map((b, i) => <FadeIn key={b.code} delay={60 + i * 60}><ActiveBookingCard b={b} d={d} /></FadeIn>)}
-
-        {history.length ? <View style={{ marginTop: 8 }}><SectionTitle title={d.bookingsTab.history} /></View> : null}
-        {history.map((b, i) => <FadeIn key={b.code} delay={100 + i * 50}><BookingRow b={b} d={d} /></FadeIn>)}
+        {tab === "active"
+          ? active.map((b, i) => <FadeIn key={b.code} delay={i * 60}><ActiveBookingCard b={b} d={d} /></FadeIn>)
+          : history.map((b, i) => <FadeIn key={b.code} delay={i * 50}><BookingRow b={b} d={d} /></FadeIn>)}
       </ScrollView>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  warn: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: c.low, borderWidth: 1, borderColor: c.goldBorder, padding: 12 },
-  empty: { alignItems: "center", gap: 10, backgroundColor: c.low, borderRadius: 20, paddingVertical: 32, paddingHorizontal: 20, borderWidth: 1, borderColor: c.hairline },
+  warn: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline, padding: 12 },
+  empty: { alignItems: "center", gap: 16, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.14)", paddingVertical: 48, paddingHorizontal: 24 },
+  smallGold: { height: 44, paddingHorizontal: 20, borderRadius: 12, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
 });

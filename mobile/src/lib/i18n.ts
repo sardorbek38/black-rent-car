@@ -17,6 +17,11 @@ const uz = {
   fuel: { PETROL: "Benzin", HYBRID: "Gibrid", ELECTRIC: "Elektr", RANGE_EXTENDER: "Gibrid (EREV)" },
   home: {
     kicker: "Toshkent konsyerj",
+    location: "Toshkent, O‘zbekiston",
+    heroTitle: "Toshkentda hashamatli avtomobil ijarasi",
+    categories: "Toifalar",
+    famous: "Mashhur avtomobillar",
+    searchPh: "Avtomobil yoki marka qidirish",
     title: "Xush kelibsiz",
     sub: "Toshkentda premium avtomobillar ijarasi",
     carsBadge: "ta mashina",
@@ -42,7 +47,7 @@ const uz = {
     helpTitle: "Qaysi mashinani tanlashni bilmayapsizmi?", helpText: "Menejer 24/7 yordam beradi, qo'ng'iroq qiling.",
   },
   car: {
-    title: "Avtomobil tafsilotlari", classSuffix: "sinf",
+    specs: "Xususiyatlar", about: "Tavsif", calendar: "Bandlik kalendari", bookNow: "Hozir bron qilish", cls: "Toifa", title: "Avtomobil tafsilotlari", classSuffix: "sinf",
     year: "Yil", gearbox: "Uzatma", fuel: "Yoqilg'i", seats: "O'rin", body: "Kuzov",
     prices: "Ijara narxlari:", currency: "Valyuta: UZS", day1: "1 kun", day3: "3+ kun", day7: "7+ kun",
     deposit: "Qaytariladigan depozit:", depositNote: "Mashina topshirilgach to'liq qaytariladi",
@@ -191,6 +196,11 @@ const ru: Dict = {
   fuel: { PETROL: "Бензин", HYBRID: "Гибрид", ELECTRIC: "Электро", RANGE_EXTENDER: "Гибрид (EREV)" },
   home: {
     kicker: "Ташкент консьерж",
+    location: "Ташкент, Узбекистан",
+    heroTitle: "Аренда премиальных автомобилей в Ташкенте",
+    categories: "Категории",
+    famous: "Популярные автомобили",
+    searchPh: "Поиск авто или марки",
     title: "Добро пожаловать",
     sub: "Аренда премиальных автомобилей в Ташкенте",
     carsBadge: "авто",
@@ -216,7 +226,7 @@ const ru: Dict = {
     helpTitle: "Не знаете, что выбрать?", helpText: "Менеджер поможет 24/7, позвоните нам.",
   },
   car: {
-    title: "Об автомобиле", classSuffix: "класс",
+    specs: "Характеристики", about: "Описание", calendar: "Календарь занятости", bookNow: "Забронировать сейчас", cls: "Класс", title: "Об автомобиле", classSuffix: "класс",
     year: "Год", gearbox: "Коробка", fuel: "Топливо", seats: "Мест", body: "Кузов",
     prices: "Стоимость аренды:", currency: "Валюта: UZS", day1: "1 день", day3: "3+ дня", day7: "7+ дней",
     deposit: "Возвратный депозит:", depositNote: "Полностью возвращается после сдачи авто",
@@ -363,6 +373,11 @@ const en: Dict = {
   fuel: { PETROL: "Petrol", HYBRID: "Hybrid", ELECTRIC: "Electric", RANGE_EXTENDER: "Hybrid (EREV)" },
   home: {
     kicker: "Tashkent concierge",
+    location: "Tashkent, Uzbekistan",
+    heroTitle: "Luxury car rental in Tashkent",
+    categories: "Categories",
+    famous: "Popular cars",
+    searchPh: "Search a car or brand",
     title: "Welcome",
     sub: "Premium car rental in Tashkent",
     carsBadge: "cars",
@@ -388,7 +403,7 @@ const en: Dict = {
     helpTitle: "Not sure which car to choose?", helpText: "Our manager helps 24/7, give us a call.",
   },
   car: {
-    title: "Car details", classSuffix: "class",
+    specs: "Specifications", about: "Description", calendar: "Availability", bookNow: "Book now", cls: "Class", title: "Car details", classSuffix: "class",
     year: "Year", gearbox: "Gearbox", fuel: "Fuel", seats: "Seats", body: "Body",
     prices: "Rental prices:", currency: "Currency: UZS", day1: "1 day", day3: "3+ days", day7: "7+ days",
     deposit: "Refundable deposit:", depositNote: "Fully refunded after the car is returned",

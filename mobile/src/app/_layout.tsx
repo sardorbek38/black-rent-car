@@ -1,10 +1,7 @@
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
-import { Montserrat_600SemiBold } from "@expo-google-fonts/montserrat/600SemiBold";
-import { Montserrat_700Bold } from "@expo-google-fonts/montserrat/700Bold";
-import { Montserrat_800ExtraBold } from "@expo-google-fonts/montserrat/800ExtraBold";
-import { Montserrat_800ExtraBold_Italic } from "@expo-google-fonts/montserrat/800ExtraBold_Italic";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useFonts } from "expo-font";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -19,11 +16,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const theme = {
   ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: c.surface, card: c.surface, text: c.onSurface, border: c.high, primary: c.primary },
+  colors: { ...DarkTheme.colors, background: c.surface, card: c.surface, text: c.onSurface, border: c.hairline, primary: c.primary },
 };
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({ Montserrat_800ExtraBold, Montserrat_800ExtraBold_Italic, Montserrat_700Bold, Montserrat_600SemiBold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
 
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync().catch(() => {});

@@ -3,65 +3,85 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "../lib/store";
-import { c, f, t } from "../lib/theme";
+import { c, f } from "../lib/theme";
 import { Icon } from "./ui";
 
-/** Stitch: BR logotipi + BLACK RENT CAR + til tugmasi */
-export function BrandHeader() {
-  const insets = useSafeAreaInsets();
+/** Til tugmasi: UZ → RU → EN (v0: dumaloq, ramkali tugma) */
+export function LangButton() {
   const { locale, setLocale } = useStore();
   return (
-    <View style={[s.wrap, { paddingTop: insets.top }]}>
-      <View style={s.row}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <View style={s.logoOuter}>
-            <View style={s.logoInner}>
-              <Text style={s.logoText}>BR</Text>
-            </View>
-          </View>
-          <View>
-            <Text style={[t.headlineSm, { textTransform: "uppercase", letterSpacing: 1.1, lineHeight: 20 }]}>Black Rent Car</Text>
-            <Text style={[t.labelSm, { color: "rgba(232,193,118,0.8)", letterSpacing: 2, textTransform: "uppercase", marginTop: 2 }]}>{useStore().t.brandSub}</Text>
-          </View>
+    <Pressable
+      accessibilityLabel="Tilni tanlash"
+      onPress={() => setLocale(locale === "uz" ? "ru" : locale === "ru" ? "en" : "uz")}
+      style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]}
+      hitSlop={6}
+    >
+      <Text style={{ fontFamily: f.display, fontSize: 12, color: c.onSurface }}>{locale.toUpperCase()}</Text>
+    </Pressable>
+  );
+}
+
+/** v0: "BR" logotipi + BLACK / RENT CAR. Bosh sahifada scroll ichida turadi. */
+export function BrandHeader({ inline }: { inline?: boolean }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[s.brandRow, { paddingTop: inline ? 0 : insets.top + 12 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={s.logo}><Text style={s.logoText}>BR</Text></View>
+        <View>
+          <Text style={s.black}>BLACK</Text>
+          <Text style={s.rent}>RENT CAR</Text>
         </View>
-        <Pressable
-          accessibilityLabel="Tilni tanlash"
-          onPress={() => setLocale(locale === "uz" ? "ru" : locale === "ru" ? "en" : "uz")}
-          style={({ pressed }) => [s.lang, pressed && { opacity: 0.7 }]}
-          hitSlop={6}
-        >
-          <Icon name="translate" size={16} color={c.onVariant} />
-          <Text style={[t.labelSm, { fontSize: 11, fontFamily: f.display, color: c.primary }]}>{locale.toUpperCase()}</Text>
-        </Pressable>
       </View>
+      <LangButton />
     </View>
   );
 }
 
-/** Stitch: orqaga strelka + katta harfli sarlavha */
+/** v0: bo'lim sarlavhasi (Avtomobillar, Mening bronlarim, Profil) */
+export function PageHeader({ title, right }: { title: string; right?: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[s.page, { paddingTop: insets.top + 16 }]}>
+      <Text style={s.pageTitle} numberOfLines={1}>{title}</Text>
+      {right}
+    </View>
+  );
+}
+
+/** v0: dumaloq ramkali orqaga tugmasi + sarlavha */
 export function BackHeader({ title, right }: { title: string; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.wrap, { paddingTop: insets.top }]}>
-      <View style={s.row}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flex: 1 }}>
-          <Pressable accessibilityLabel="Orqaga" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.back} hitSlop={6}>
-            <Icon name="arrow-back" size={24} color={c.onSurface} />
-          </Pressable>
-          <Text style={[t.headlineSm, { textTransform: "uppercase", letterSpacing: 0.9, flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
-        </View>
-        {right}
-      </View>
+    <View style={[s.page, { paddingTop: insets.top + 16 }]}>
+      <Pressable accessibilityLabel="Orqaga" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.back} hitSlop={6}>
+        <Icon name="arrow-back" size={20} color={c.onSurface} />
+      </Pressable>
+      <Text style={s.pageTitle} numberOfLines={1}>{title}</Text>
+      {right}
     </View>
+  );
+}
+
+/** Rasm ustidagi dumaloq tugma (v0: bg-background/60 backdrop-blur) */
+export function FloatBack() {
+  return (
+    <Pressable accessibilityLabel="Orqaga" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.float} hitSlop={6}>
+      <Icon name="arrow-back" size={20} color={c.onSurface} />
+    </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  wrap: { backgroundColor: "rgba(15,15,15,0.92)", borderBottomWidth: 1, borderBottomColor: "rgba(255,255,255,0.1)", zIndex: 10 },
-  row: { height: 64, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  logoOuter: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.lowest, padding: 2, shadowColor: c.primaryContainer, shadowOpacity: 0.35, shadowRadius: 8, elevation: 4 },
-  logoInner: { flex: 1, borderRadius: 16, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-  logoText: { fontFamily: f.heroItalic, fontSize: 14, color: c.primary, letterSpacing: -0.7 },
-  lang: { height: 36, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, backgroundColor: "rgba(28,27,27,0.6)" },
-  back: { width: 44, height: 44, marginLeft: -8, alignItems: "center", justifyContent: "center" },
+  brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20 },
+  logo: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, borderColor: "rgba(212,175,55,0.4)", backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
+  logoText: { fontFamily: f.extra, fontSize: 13, color: c.primary, letterSpacing: -0.6 },
+  black: { fontFamily: f.display, fontSize: 15, letterSpacing: 4.2, color: c.onSurface, lineHeight: 16 },
+  rent: { fontFamily: f.bodyMed, fontSize: 9, letterSpacing: 3.8, color: c.primary, marginTop: 4, lineHeight: 10 },
+  round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
+  dot: { position: "absolute", right: 10, top: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: c.primary },
+  page: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: c.surface, zIndex: 10 },
+  pageTitle: { flex: 1, fontFamily: f.display, fontSize: 18, letterSpacing: -0.3, color: c.onSurface },
+  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
+  float: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(10,10,10,0.6)", alignItems: "center", justifyContent: "center" },
 });
