@@ -1,64 +1,60 @@
 import { BlurView } from "expo-blur";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { useProfile } from "../lib/profile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { c, t } from "../lib/theme";
+import { useProfile } from "../lib/profile";
+import { c, f } from "../lib/theme";
 import { Icon, tap, type IconName } from "./ui";
 
 const ICONS: Record<string, IconName> = { index: "home", cars: "directions-car", bookings: "event-note", profile: "person" };
 
-/** Stitch: suzuvchi shisha pill menyu, faol bo'lim oltin ramkada */
+/** v0: pastki to'liq kenglikdagi menyu, faol bo'lim ikonkasi oltin "pill" ichida */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { bookings } = useProfile();
   const activeCount = bookings.filter((b) => b.status === "NEW" || b.status === "CONFIRMED" || b.status === "ACTIVE").length;
   return (
-    <View pointerEvents="box-none" style={[s.outer, { bottom: Math.max(insets.bottom, 8) + 8 }]}>
-      <View style={s.bar}>
-        {/* Shisha effekt: iOS'da haqiqiy blur, Android'da shaffof qora qatlam (Android blur butun ekranni qayta chizadi) */}
-        {Platform.OS === "ios" ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} /> : null}
-        {state.routes.map((route, i) => {
-          const focused = state.index === i;
-          const label = descriptors[route.key].options.title ?? route.name;
-          return (
-            <Pressable
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              onPress={() => {
-                const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                if (!focused && !e.defaultPrevented) { tap(); navigateToTab(route.key); }
-              }}
-              style={[s.item, focused && s.active]}
-            >
-              <View>
-                <Icon name={ICONS[route.name] ?? "circle"} size={22} color={focused ? c.primary : c.onVariant} />
-                {route.name === "bookings" && activeCount > 0 ? <View style={s.badge}><Text style={s.badgeText}>{activeCount}</Text></View> : null}
-              </View>
-              <Text style={[t.labelSm, { marginTop: 4, letterSpacing: 0.3, color: focused ? c.primary : c.onVariant }]} numberOfLines={1}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+    <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+      {Platform.OS === "ios" ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} /> : null}
+      {state.routes.map((route, i) => {
+        const focused = state.index === i;
+        const label = descriptors[route.key].options.title ?? route.name;
+        return (
+          <Pressable
+            key={route.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            onPress={() => {
+              const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+              if (!focused && !e.defaultPrevented) { tap(); navigateToTab(route.key); }
+            }}
+            style={s.item}
+          >
+            <View style={[s.iconPill, focused && s.iconPillOn]}>
+              <Icon name={ICONS[route.name] ?? "circle"} size={21} color={focused ? c.primary : c.onVariant} />
+              {route.name === "bookings" && activeCount > 0 ? <View style={s.badge}><Text style={s.badgeText}>{activeCount}</Text></View> : null}
+            </View>
+            <Text style={[s.label, { color: focused ? c.primary : c.onVariant }]} numberOfLines={1}>{label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-export const TAB_BAR_SPACE = 104;
+export const TAB_BAR_SPACE = 128;
 
 const s = StyleSheet.create({
-  outer: { position: "absolute", left: 16, right: 16 },
   bar: {
-    height: 64, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingHorizontal: 4,
-    overflow: "hidden",
-    backgroundColor: Platform.OS === "ios" ? "rgba(20,20,20,0.55)" : Platform.OS === "web" ? "rgba(20,20,20,0.72)" : "rgba(18,18,18,0.9)",
-    ...(Platform.OS === "web" ? ({ backdropFilter: "blur(18px) saturate(140%)" } as object) : null),
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
-    shadowColor: "#000", shadowOpacity: 0.6, shadowRadius: 15, shadowOffset: { width: 0, height: 10 }, elevation: 12,
+    position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    paddingHorizontal: 16, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.hairline, overflow: "hidden",
+    backgroundColor: Platform.OS === "ios" ? "rgba(10,10,10,0.7)" : "rgba(10,10,10,0.95)",
+    ...(Platform.OS === "web" ? ({ backdropFilter: "blur(24px)", backgroundColor: "rgba(10,10,10,0.9)" } as object) : null),
   },
-  item: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 2, borderRadius: 999, borderWidth: 1, borderColor: "transparent" },
-  active: { backgroundColor: c.goldTint, borderColor: c.goldBorder },
-  badge: { position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
-  badgeText: { fontFamily: "Montserrat_700Bold", fontSize: 9, color: c.onPrimary },
+  item: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 6 },
+  iconPill: { width: 56, height: 32, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  iconPillOn: { backgroundColor: "rgba(212,175,55,0.15)" },
+  label: { fontFamily: f.bodyMed, fontSize: 11 },
+  badge: { position: "absolute", top: 0, right: 10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
+  badgeText: { fontFamily: f.display, fontSize: 9, color: c.onPrimary },
 });

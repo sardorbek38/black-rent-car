@@ -1,20 +1,23 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Heart, PriceLine, gearbox } from "../../components/CarCards";
 import { PhotoViewer } from "../../components/PhotoViewer";
-import { BackHeader } from "../../components/Header";
+import { BackHeader, FloatBack } from "../../components/Header";
+import { MonthCalendar } from "../../components/DateSheet";
 import { Reviews } from "../../components/Reviews";
-import { DarkButton, FadeIn, Icon, SectionTitle, tap, type IconName } from "../../components/ui";
+import { DarkButton, FadeIn, Icon, tap, type IconName } from "../../components/ui";
 import { busyUntilText, formatSum } from "../../lib/format";
 import { carImage } from "../../lib/images";
-import { API_BASE, site, telegramHref } from "../../lib/site";
+import { API_BASE, site } from "../../lib/site";
+import { fetchBusy } from "../../lib/api";
+import type { BusyRange } from "../../lib/busy";
 import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { c, f, shadowGold, t } from "../../lib/theme";
 
 export default function CarScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -24,6 +27,8 @@ export default function CarScreen() {
   const [page, setPage] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
   const car = cars.find((x) => x.slug === slug);
+  const [busyList, setBusyList] = useState<BusyRange[]>([]);
+  useEffect(() => { if (slug) fetchBusy(slug).then(setBusyList); }, [slug]);
 
   if (!car) {
     return (
@@ -43,10 +48,12 @@ export default function CarScreen() {
   const busyLabel = until ? busyUntilText(until, locale, d.common.busyUntil, true) : d.common.busy;
   const tbd = d.common.tbd;
   const tiles: { icon: IconName; label: string; value: string }[] = [
-    { icon: "calendar-today", label: d.car.year, value: car.year ? `${car.year}${d.common.yearSuffix}` : tbd },
+    { icon: "airline-seat-recline-extra", label: d.car.seats, value: String(car.seats) },
     { icon: "tune", label: d.car.gearbox, value: gearbox(car, d) },
-    { icon: car.fuel === "PETROL" ? "local-gas-station" : "bolt", label: d.car.fuel, value: car.fuel ? d.fuel[car.fuel] : tbd },
-    { icon: "airline-seat-recline-extra", label: d.car.seats, value: `${car.seats} ${d.common.seats}` },
+    { icon: car.fuel === "ELECTRIC" ? "bolt" : "local-gas-station", label: d.car.fuel, value: car.fuel ? d.fuel[car.fuel] : tbd },
+    { icon: "directions-car", label: d.car.body, value: d.bodyType[car.bodyType] },
+    { icon: "workspace-premium", label: d.car.cls, value: d.carClass[car.carClass] },
+    { icon: "calendar-today", label: d.car.year, value: car.year ? String(car.year) : tbd },
   ];
   // chegirma foizi faqat ikkala narx ma'lum bo'lsa
   const off = (v: number | null) => (v && car.pricePerDay ? Math.round((1 - v / car.pricePerDay) * 100) : 0);
@@ -59,18 +66,18 @@ export default function CarScreen() {
     ["local-shipping", d.car.perkDelivery],
     ["timer", d.car.perkFast],
     ["support-agent", d.car.perkSupport],
-    [car.fuel === "ELECTRIC" ? "electric-car" : "directions-car", `${d.bodyType[car.bodyType]} • ${d.carClass[car.carClass]}`],
+    ["workspace-premium", d.car.guaranteeTitle],
   ];
+  const galleryH = Math.round(width * 0.9);
 
   const share = () =>
     Share.share({ message: `${d.car.shareText.replace("{car}", name)}\n${API_BASE}/${apiLocale(locale)}/cars/${car.slug}\n${site.phone}` }).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <BackHeader title={d.car.title} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: 130 + insets.bottom }} keyboardShouldPersistTaps="handled">
         {/* Galereya */}
-        <View style={{ height: 320, backgroundColor: c.lowest }}>
+        <View style={{ height: galleryH, backgroundColor: c.surface }}>
           <ScrollView
             horizontal
             pagingEnabled
@@ -79,89 +86,99 @@ export default function CarScreen() {
             scrollEventThrottle={64}
           >
             {car.images.map((img, i) => (
-              <Pressable key={img} onPress={() => setViewer(i)} style={{ width, height: 320 }}>
+              <Pressable key={img} onPress={() => setViewer(i)} style={{ width, height: galleryH }}>
                 <Image source={carImage(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
-                <LinearGradient colors={["rgba(19,19,19,0.4)", "transparent", c.surface]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
               </Pressable>
             ))}
           </ScrollView>
-          <View style={s.topBtns}>
-            <Heart slug={car.slug} size={22} style={{ width: 44, height: 44, borderRadius: 22 }} />
-            <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
-              <Icon name="share" size={20} color={c.onSurface} />
-            </Pressable>
+          <LinearGradient pointerEvents="none" colors={["transparent", c.surface]} style={s.fade} />
+          <View style={[s.topBtns, { top: insets.top + 12 }]}>
+            <FloatBack />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
+                <Icon name="share" size={18} color={c.onSurface} />
+              </Pressable>
+              <Heart slug={car.slug} size={19} />
+            </View>
           </View>
-          <Pressable onPress={() => setViewer(page)} style={s.photoCount}>
-            <Icon name="photo-library" size={14} color={c.onSurface} />
-            <Text style={[t.labelSm, { color: c.onSurface }]}>{page + 1}/{car.images.length} {d.car.photos}</Text>
-          </Pressable>
           <View style={s.dots}>
             {car.images.map((img, i) => <View key={img} style={[s.dot, i === page && s.dotActive]} />)}
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: 16, gap: 24, marginTop: -12 }}>
+        <View style={{ paddingHorizontal: 20, gap: 28, paddingTop: 8 }}>
           {/* Sarlavha */}
           <FadeIn style={{ gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={s.classChip}>{d.carClass[car.carClass]} {d.car.classSuffix}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <Text style={s.classChip}>{d.carClass[car.carClass]}</Text>
               <View style={s.status}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: busy ? c.error : c.green }} />
-                <Text style={[t.labelSm, { fontFamily: f.display, color: busy ? c.error : c.green, textTransform: until ? "none" : "uppercase" }]}>{busy ? busyLabel : d.common.available}</Text>
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: busy ? c.error : c.green }} />
+                <Text style={{ fontFamily: f.bodyMed, fontSize: 12, color: busy ? c.error : c.onVariant }}>{busy ? busyLabel : d.common.available}</Text>
               </View>
             </View>
-            <Text style={[t.headlineLgMobile, { lineHeight: 32 }]}>
-              {car.brand} <Text style={{ fontFamily: f.heroItalic, color: c.primary }}>{car.model}</Text>
-            </Text>
-            <Text style={[t.bodySm, { lineHeight: 21 }]}>{locale === "uz" ? car.descriptionUz : car.descriptionRu}</Text>
+            <Text style={s.h1}>{name}</Text>
           </FadeIn>
 
-          {/* 4 ta xususiyat */}
-          <FadeIn delay={80} style={s.grid}>
-            {tiles.map((x) => (
-              <View key={x.label} style={s.tile}>
-                <View style={s.tileIcon}><Icon name={x.icon} size={19} /></View>
-                <View>
-                  <Text style={[t.labelSm, { color: c.outline, textTransform: "uppercase" }]}>{x.label}</Text>
-                  <Text style={[t.headlineSm, { fontSize: 15, lineHeight: 21 }]} numberOfLines={1}>{x.value}</Text>
+          {/* Xususiyatlar */}
+          <FadeIn delay={60} style={{ gap: 12 }}>
+            <Text style={t.section}>{d.car.specs}</Text>
+            <View style={s.grid}>
+              {tiles.map((x) => (
+                <View key={x.label} style={[s.tile, { width: Math.floor((width - 40 - 20) / 3) }]}>
+                  <Icon name={x.icon} size={20} />
+                  <View>
+                    <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onSurface }} numberOfLines={1}>{x.value}</Text>
+                    <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }} numberOfLines={1}>{x.label}</Text>
+                  </View>
                 </View>
-              </View>
-            ))}
+              ))}
+            </View>
           </FadeIn>
+
+          {/* Tavsif */}
+          <View style={{ gap: 8 }}>
+            <Text style={t.section}>{d.car.about}</Text>
+            <Text style={{ fontFamily: f.body, fontSize: 14, lineHeight: 22, color: "rgba(255,255,255,0.8)" }}>{locale === "uz" ? car.descriptionUz : car.descriptionRu}</Text>
+          </View>
 
           {/* Narxlar */}
-          <FadeIn delay={160} style={s.priceCard}>
-            <SectionTitle title={d.car.prices.replace(":", "")} right={<Text style={[t.labelSm, { color: c.outline, textTransform: "uppercase" }]}>{d.car.currency}</Text>} />
-            {rows.map(([label, v, pct], i) => (
-              <View key={label} style={s.priceRow}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === 0 ? c.outline : c.primary }} />
-                  <Text style={t.labelLg}>{label}</Text>
-                  {pct > 0 ? <Text style={[s.pct, i === 2 && { backgroundColor: c.primaryContainer, color: c.onPrimary }]}>-{pct}%</Text> : null}
+          <View style={{ gap: 12 }}>
+            <Text style={t.section}>{d.car.prices.replace(":", "")}</Text>
+            <View style={s.card}>
+              {rows.map(([label, v, pct], i) => (
+                <View key={label} style={[s.priceRow, i > 0 && s.rowLine]}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Text style={{ fontFamily: f.body, fontSize: 14, color: c.onVariant }}>{label}</Text>
+                    {pct > 0 ? <Text style={s.pct}>-{pct}%</Text> : null}
+                  </View>
+                  {v ? <PriceLine value={v} d={d} size={15} /> : <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.onVariant }}>{tbd}</Text>}
                 </View>
-                {v ? <PriceLine value={v} d={d} size={16} /> : <Text style={[t.labelLg, { color: c.onVariant }]}>{tbd}</Text>}
-              </View>
-            ))}
-            <View style={s.deposit}>
-              <Icon name="verified-user" size={20} style={{ marginTop: 2 }} />
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 4 }}>
-                  <Text style={t.labelMd}>{d.car.deposit}</Text>
-                  <Text style={[t.labelMd, { fontFamily: f.display, color: car.deposit ? c.primary : c.onVariant }]}>{car.deposit ? `${formatSum(car.deposit)} ${d.common.sum}` : tbd}</Text>
+              ))}
+              <View style={[s.priceRow, s.rowLine]}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Icon name="verified-user" size={15} />
+                  <Text style={{ fontFamily: f.body, fontSize: 14, color: c.onVariant }}>{d.car.deposit.replace(":", "")}</Text>
                 </View>
-                <Text style={[t.bodySm, { fontSize: 12, color: c.outline, marginTop: 2 }]}>{car.pricePerDay ? d.car.depositNote : d.car.pricesNote}</Text>
+                <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: car.deposit ? c.onSurface : c.onVariant }}>{car.deposit ? `${formatSum(car.deposit)} ${d.common.sum}` : tbd}</Text>
               </View>
+              <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant, paddingTop: 8 }}>{car.pricePerDay ? d.car.depositNote : d.car.pricesNote}</Text>
             </View>
-          </FadeIn>
+          </View>
+
+          {/* Bandlik kalendari */}
+          <View style={{ gap: 12 }}>
+            <Text style={t.section}>{d.car.calendar}</Text>
+            <MonthCalendar locale={locale} busy={busyList} />
+          </View>
 
           {/* Afzalliklar */}
           <View style={{ gap: 12 }}>
-            <SectionTitle title={d.car.perks.replace(":", "")} />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {perks.map(([icon, label]) => (
-                <View key={label} style={s.perk}>
-                  <Icon name={icon} size={18} />
-                  <Text style={t.labelMd}>{label}</Text>
+            <Text style={t.section}>{d.car.perks.replace(":", "")}</Text>
+            <View style={s.card}>
+              {perks.map(([icon, label], i) => (
+                <View key={label} style={[s.perk, i > 0 && s.rowLine]}>
+                  <View style={s.perkIcon}><Icon name={icon} size={17} /></View>
+                  <Text style={{ fontFamily: f.body, fontSize: 14, color: c.onSurface, flex: 1 }}>{label}</Text>
                 </View>
               ))}
             </View>
@@ -169,35 +186,26 @@ export default function CarScreen() {
 
           {/* Sharhlar */}
           <Reviews slug={car.slug} locale={locale} d={d} />
-
-          {/* Kafolat */}
-          <View style={s.guarantee}>
-            <View style={[s.tileIcon, { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(232,193,118,0.1)" }]}><Icon name="workspace-premium" size={22} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={t.labelLg}>{d.car.guaranteeTitle}</Text>
-              <Text style={[t.bodySm, { fontSize: 12, color: c.outline }]}>{d.car.guaranteeText}</Text>
-            </View>
-          </View>
         </View>
       </ScrollView>
 
       <PhotoViewer images={car.images} index={viewer} onClose={() => setViewer(null)} key={viewer ?? -1} />
 
-      {/* Pastki panel */}
-      <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+      {/* Pastki panel (v0: narx + "Hozir bron qilish") */}
+      <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {car.pricePerDay ? (
+            <>
+              <Text style={{ fontFamily: f.display, fontSize: 20, color: c.onSurface, fontVariant: ["tabular-nums"] }} numberOfLines={1}>{formatSum(car.pricePerDay)}</Text>
+              <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }} numberOfLines={1}>{d.common.perDay}</Text>
+            </>
+          ) : <PriceLine value={null} d={d} size={14} />}
+        </View>
         <Pressable accessibilityLabel={d.common.callFull} onPress={() => Linking.openURL(site.phoneHref)} style={s.round}>
-          <Icon name="call" size={24} />
-        </Pressable>
-        <Pressable
-          accessibilityLabel="Telegram"
-          onPress={() => Linking.openURL(telegramHref).catch(() => {})}
-          style={s.round}
-        >
-          <Icon name="send" size={22} />
+          <Icon name="call" size={19} color={c.onSurface} />
         </Pressable>
         <Pressable onPress={() => { tap("medium"); router.push(`/book/${car.slug}`); }} style={({ pressed }) => [s.bookBtn, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}>
-          <Text style={[t.headlineSm, { fontFamily: f.display, color: c.onPrimary, textTransform: "uppercase", letterSpacing: 1.2 }]}>{d.common.book}</Text>
-          <Icon name="arrow-forward" size={20} color={c.onPrimary} />
+          <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onPrimary }} numberOfLines={1}>{d.car.bookNow}</Text>
         </Pressable>
       </View>
     </View>
@@ -205,24 +213,24 @@ export default function CarScreen() {
 }
 
 const s = StyleSheet.create({
-  topBtns: { position: "absolute", top: 16, right: 16, flexDirection: "row", gap: 10 },
-  photoCount: { position: "absolute", bottom: 40, right: 16, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  share: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(14,14,14,0.7)", alignItems: "center", justifyContent: "center" },
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 96 },
+  topBtns: { position: "absolute", left: 20, right: 20, flexDirection: "row", justifyContent: "space-between" },
+  share: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(10,10,10,0.6)", alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 16, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(53,53,52,0.8)" },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.4)" },
   dotActive: { width: 24, backgroundColor: c.primary },
-  classChip: { ...t.labelSm, fontFamily: f.display, color: c.primary, textTransform: "uppercase", letterSpacing: 1.6, backgroundColor: c.high, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
-  status: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.low, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  tile: { width: "48.5%", backgroundColor: c.low, borderRadius: 14, padding: 12, gap: 8, borderWidth: 1, borderColor: c.hairline },
-  tileIcon: { width: 32, height: 32, borderRadius: 8, backgroundColor: c.highest, alignItems: "center", justifyContent: "center" },
-  priceCard: { backgroundColor: c.container, borderRadius: 18, padding: 16, gap: 10, borderWidth: 1, borderColor: c.goldHairline },
-  priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 12, borderRadius: 12, backgroundColor: c.low },
-  pct: { ...t.labelSm, fontFamily: f.display, color: c.onSecondaryContainer, backgroundColor: c.secondaryContainer, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
-  deposit: { flexDirection: "row", gap: 10, backgroundColor: "rgba(14,14,14,0.6)", borderRadius: 12, padding: 12, marginTop: 4 },
-  perk: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: c.low, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  guarantee: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: c.goldHairline },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopColor: c.hairline, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 14, backgroundColor: "rgba(14,14,14,0.95)", shadowColor: "#000", shadowOpacity: 0.65, shadowRadius: 16, shadowOffset: { width: 0, height: -8 }, elevation: 16 },
-  round: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-  bookBtn: { flex: 1, height: 52, borderRadius: 999, backgroundColor: c.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, shadowColor: c.primaryContainer, shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 12 }, elevation: 8 },
+  h1: { fontFamily: f.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: c.onSurface },
+  classChip: { fontFamily: f.bodyMed, fontSize: 11, color: c.primary, borderWidth: 1, borderColor: "rgba(212,175,55,0.3)", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  status: { flexDirection: "row", alignItems: "center", gap: 6 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  tile: { backgroundColor: c.low, borderRadius: 16, padding: 12, gap: 8, borderWidth: 1, borderColor: c.hairline },
+  card: { backgroundColor: c.low, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderColor: c.hairline },
+  priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingVertical: 12 },
+  rowLine: { borderTopWidth: 1, borderTopColor: c.hairline },
+  pct: { fontFamily: f.display, fontSize: 10, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  perk: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  perkIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopColor: c.hairline, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 16, backgroundColor: "rgba(10,10,10,0.95)" },
+  round: { width: 56, height: 56, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
+  bookBtn: { height: 56, borderRadius: 16, backgroundColor: c.primary, paddingHorizontal: 24, alignItems: "center", justifyContent: "center", ...shadowGold },
 });
