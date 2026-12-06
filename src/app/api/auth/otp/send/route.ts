@@ -4,15 +4,15 @@ import { hashIp } from "@/lib/documents";
 import { normalizePhone } from "@/lib/format";
 import { cleanupOtps, createOtp, OTP_RESEND_MS, testCodeFor } from "@/lib/otp";
 import { sendSms, smsEnabled, smsText } from "@/lib/sms";
-import { botUsername, cleanupTgLogins, createLoginToken, ensureWebhook, linkedChat, sendCodeToChat, telegramEnabled } from "@/lib/tgLogin";
+import { botUsername, cleanupTgLogins, createLoginToken, ensureWebhook, gatewayEnabled, linkedChat, sendCodeToChat, sendViaGateway, telegramEnabled } from "@/lib/tgLogin";
 
 export const runtime = "nodejs";
 
 // Ishlab chiqish paytida (Telegram ham, SMS ham ulanmagan) kod javobda qaytadi. Production'da hech qachon.
 const devMode = () => process.env.NODE_ENV !== "production" || process.env.OTP_DEV === "1";
-const loginEnabled = () => telegramEnabled() || smsEnabled() || devMode() || !!process.env.OTP_TEST_PHONE;
+const loginEnabled = () => telegramEnabled() || gatewayEnabled() || smsEnabled() || devMode() || !!process.env.OTP_TEST_PHONE;
 // Kod qayerga boradi: Telegram bot (asosiy, bepul) yoki SMS (Eskiz ulangan bo'lsa)
-const channel = () => (telegramEnabled() ? "telegram" : smsEnabled() ? "sms" : "dev");
+const channel = () => (telegramEnabled() || gatewayEnabled() ? "telegram" : smsEnabled() ? "sms" : "dev");
 
 /** Ilova kirish tugmasini va matnlarini shu yerdan biladi */
 export async function GET() {
@@ -51,6 +51,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, retryIn: OTP_RESEND_MS / 1000 });
   }
 
+  // 1) Telegram Gateway: kod botsiz, to'g'ridan-to'g'ri raqamning Telegram'iga keladi
+  if (gatewayEnabled() && (await sendViaGateway(phone, ipHash))) {
+    return NextResponse.json({ ok: true, via: "telegram", retryIn: OTP_RESEND_MS / 1000 });
+  }
+
+  // 2) Bot: raqam botda tasdiqlangan bo'lsa kod chatga, aks holda bot havolasi
   if (telegramEnabled()) {
     await ensureWebhook(new URL(req.url).origin).catch((e) => console.error("Telegram webhook", e));
     if (Math.random() < 0.05) { cleanupOtps().catch(() => {}); cleanupTgLogins().catch(() => {}); }
