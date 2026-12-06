@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { handleUpdate, telegramEnabled, webhookSecret } from "@/lib/tgLogin";
+import { ensureWebhook, handleUpdate, telegramEnabled, tg, webhookSecret } from "@/lib/tgLogin";
 
 export const runtime = "nodejs";
 
@@ -19,4 +19,19 @@ export async function POST(req: Request) {
     }
   }
   return NextResponse.json({ ok: true });
+}
+
+/**
+ * Holatni tekshirish: botga webhook ulanganmi. Ochilganda webhook'ni qayta ulaydi (maxfiy narsa qaytarmaydi).
+ * Brauzerda oching: /api/telegram/webhook
+ */
+export async function GET(req: Request) {
+  if (!telegramEnabled()) return NextResponse.json({ ok: false, error: "TELEGRAM_BOT_TOKEN yo'q" });
+  await ensureWebhook(new URL(req.url).origin, true);
+  const info = await tg<{ url?: string; pending_update_count?: number; last_error_message?: string; last_error_date?: number }>("getWebhookInfo", {});
+  const r = info.result ?? {};
+  return NextResponse.json(
+    { ok: !!r.url, url: r.url ?? null, pending: r.pending_update_count ?? 0, lastError: r.last_error_message ?? null, lastErrorAt: r.last_error_date ? new Date(r.last_error_date * 1000).toISOString() : null },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

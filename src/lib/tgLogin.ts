@@ -48,14 +48,16 @@ let hookChecked = "";
  * Webhook'ni shu saytga yo'naltiradi (bir marta, keyin Setting'da eslab qolinadi).
  * NEXT_PUBLIC_SITE_URL berilmasa so'rov kelgan domen ishlatiladi.
  */
-export async function ensureWebhook(origin: string) {
+export async function ensureWebhook(origin: string, force = false) {
   const base = (process.env.NEXT_PUBLIC_SITE_URL || origin).replace(/\/+$/, "");
   if (!/^https:\/\//.test(base)) return; // Telegram faqat https'ga yuboradi (lokalda o'tkazib yuboramiz)
   const url = `${base}/api/telegram/webhook`;
   const want = `${url}#${webhookSecret().slice(0, 8)}`;
-  if (hookChecked === want) return;
-  const saved = await prisma.setting.findUnique({ where: { key: "tg_webhook" } });
-  if (saved?.value === want) { hookChecked = want; return; }
+  if (!force) {
+    if (hookChecked === want) return;
+    const saved = await prisma.setting.findUnique({ where: { key: "tg_webhook" } });
+    if (saved?.value === want) { hookChecked = want; return; }
+  }
   const r = await tg("setWebhook", { url, secret_token: webhookSecret(), allowed_updates: ["message"], drop_pending_updates: true });
   if (!r.ok) return console.error("Telegram webhook o'rnatilmadi", r.description);
   hookChecked = want;
@@ -195,3 +197,27 @@ async function finish(chatId: string, loginId: string, phone: string, ipHash: st
 
 /** Eski tokenlarni tozalash (1 kundan eski) */
 export const cleanupTgLogins = () => prisma.telegramLogin.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
+
+// ---- Telegram Gateway (botsiz) ----
+// Kod to'g'ridan-to'g'ri raqam egasining Telegram'iga "Verification Codes" chatiga keladi: botga kirish shart emas.
+// gateway.telegram.org da Telegram raqam bilan kirib, Settings'dan API token olinadi -> TELEGRAM_GATEWAY_TOKEN.
+// Narx: 1 kod ~0.01$ (balans Fragment orqali to'ldiriladi). O'z raqamingizga yuborish bepul.
+export const gatewayEnabled = () => !!process.env.TELEGRAM_GATEWAY_TOKEN;
+
+/** Kodni Telegram Gateway orqali yuboradi. false = yuborilmadi (raqamda Telegram yo'q, balans tugagan va h.k.) */
+export async function sendViaGateway(phone: string, ipHash: string) {
+  const code = await createOtp(phone, ipHash);
+  try {
+    const res = await fetch("https://gatewayapi.telegram.org/sendVerificationMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.TELEGRAM_GATEWAY_TOKEN}` },
+      body: JSON.stringify({ phone_number: phone, code, ttl: 300 }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!data.ok) console.error("Telegram Gateway xatosi", data.error);
+    return !!data.ok;
+  } catch (e) {
+    console.error("Telegram Gateway yuborilmadi", e);
+    return false;
+  }
+}
