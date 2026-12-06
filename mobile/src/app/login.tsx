@@ -1,10 +1,10 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BackHeader } from "../components/Header";
-import { FadeIn, GoldButton, Icon, IconCircle, tap, type IconName } from "../components/ui";
-import { loginEnabled, sendOtp, verifyOtp } from "../lib/authApi";
+import { DarkButton, FadeIn, GoldButton, Icon, IconCircle, tap, type IconName } from "../components/ui";
+import { loginEnabled, sendOtp, verifyOtp, type Channel, type SendOk } from "../lib/authApi";
 import { authText } from "../lib/authText";
 import { formatPhoneLocal } from "../lib/format";
 import { apiLocale } from "../lib/i18n";
@@ -12,7 +12,9 @@ import { useProfile } from "../lib/profile";
 import { useStore } from "../lib/store";
 import { c, f, t } from "../lib/theme";
 
-// Akkauntga kirish: 1) ism + telefon raqam, 2) SMS'dagi 6 xonali kod
+// Akkauntga kirish: 1) ism + telefon raqam, 2) Telegram botdan (yoki SMS'dan) kelgan 6 xonali kod.
+// Telegram: raqam botda birinchi marta bo'lsa bot ochiladi, mijoz kontaktini ulashadi va bot kodni yuboradi;
+// keyingi safar kod darhol botga keladi.
 export default function Login() {
   const { locale } = useStore();
   const a = authText(locale);
@@ -27,9 +29,35 @@ export default function Login() {
   const [left, setLeft] = useState(0);
   const [devCode, setDevCode] = useState<string | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(true);
+  const [channel, setChannel] = useState<Channel>("telegram");
+  // "bot": raqamni botda tasdiqlash kerak; "telegram": kod botga yuborildi
+  const [via, setVia] = useState<SendOk["via"]>();
+  const [botUrl, setBotUrl] = useState<string | null>(null);
   const codeRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const tg = via === "bot" || via === "telegram";
 
-  useEffect(() => { loginEnabled().then((v) => setEnabled(v ?? true)); }, []);
+  useEffect(() => {
+    loginEnabled().then((v) => {
+      setEnabled(v ? v.enabled : true);
+      if (v) setChannel(v.via);
+    });
+  }, []);
+  // Telegram'dan ilovaga qaytganda kod maydoniga fokus
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "active" && step === "code") setTimeout(() => codeRef.current?.focus(), 300);
+    });
+    return () => sub.remove();
+  }, [step]);
+
+  const openBot = async (url = botUrl) => {
+    if (!url) return;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setError(a.noTelegram);
+    }
+  };
   useEffect(() => {
     if (left <= 0) return;
     const id = setTimeout(() => setLeft((x) => x - 1), 1000);
@@ -47,16 +75,21 @@ export default function Login() {
       if (r.error === "wait" && r.retryIn) {
         // Kod yaqinda yuborilgan: kod kiritish bosqichiga o'tamiz
         setLeft(r.retryIn);
+        if (channel === "telegram") setVia((v) => (v === "bot" ? v : "telegram"));
         setStep("code");
         return;
       }
       return setError(r.error === "phone" ? a.errPhone : r.error === "rate" ? a.errRate : r.error === "network" ? a.errNetwork : a.errSms);
     }
     setDevCode(r.devCode ?? null);
+    setVia(r.via);
+    setBotUrl(r.botUrl ?? null);
     setLeft(r.retryIn);
     setCode("");
     setStep("code");
-    setTimeout(() => codeRef.current?.focus(), 350);
+    // Birinchi marta: botni darhol ochamiz (kontakt ulashish uchun)
+    if (r.via === "bot" && r.botUrl) openBot(r.botUrl);
+    else setTimeout(() => codeRef.current?.focus(), 350);
   };
 
   const confirm = async (value = code) => {
@@ -89,10 +122,10 @@ export default function Login() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
           <FadeIn style={{ alignItems: "center", gap: 10, paddingTop: 8 }}>
-            <View style={s.badge}><Icon name={step === "phone" ? "smartphone" : "sms"} size={30} /></View>
-            <Text style={[t.headlineMd, { textAlign: "center", fontSize: 22 }]}>{step === "phone" ? a.heroTitle : a.codeTitle}</Text>
+            <View style={s.badge}><Icon name={step === "phone" ? "smartphone" : tg ? "send" : "sms"} size={30} /></View>
+            <Text style={[t.headlineMd, { textAlign: "center", fontSize: 22 }]}>{step === "phone" ? a.heroTitle : via === "bot" ? a.botTitle : tg ? a.codeTitleTg : a.codeTitle}</Text>
             <Text style={[t.bodySm, { textAlign: "center", maxWidth: 320 }]}>
-              {step === "phone" ? a.heroSub : a.codeSent(`+998 ${formatPhoneLocal(phone)}`)}
+              {step === "phone" ? a.heroSub : via === "bot" ? null : tg ? a.codeSentTg : a.codeSent(`+998 ${formatPhoneLocal(phone)}`)}
             </Text>
           </FadeIn>
 
@@ -121,11 +154,27 @@ export default function Login() {
                   autoComplete="tel" textContentType="telephoneNumber" returnKeyType="done" onSubmitEditing={request}
                 />
               </View>
+              {channel === "telegram" ? (
+                <View style={s.note}>
+                  <Icon name="send" size={16} />
+                  <Text style={[t.bodySm, { fontSize: 12, flex: 1 }]}>{a.tgNote}</Text>
+                </View>
+              ) : null}
               {error ? <Text style={s.err}>{error}</Text> : null}
-              <GoldButton label={a.getCode} iconRight="arrow-forward" onPress={request} loading={busy} height={54} style={{ marginTop: 4 }} />
+              <GoldButton label={channel === "telegram" ? a.getCodeTg : a.getCode} iconRight="arrow-forward" onPress={request} loading={busy} height={54} style={{ marginTop: 4 }} />
             </FadeIn>
           ) : (
             <FadeIn delay={60} style={{ gap: 14 }}>
+              {via === "bot" ? (
+                <View style={s.perks}>
+                  {a.botSteps.map((line, i) => (
+                    <View key={line} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+                      <View style={s.num}><Text style={[t.labelLg, { color: c.primary }]}>{i + 1}</Text></View>
+                      <Text style={[t.bodySm, { flex: 1 }]}>{line}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               <Pressable onPress={() => codeRef.current?.focus()} style={s.boxes}>
                 {Array.from({ length: 6 }).map((_, i) => {
                   const ch = code[i];
@@ -145,6 +194,7 @@ export default function Login() {
               {devCode ? <Text style={[t.labelMd, { color: c.secondary, textAlign: "center" }]}>{a.devCode(devCode)}</Text> : null}
               {error ? <Text style={[s.err, { textAlign: "center" }]}>{error}</Text> : null}
               {busy ? <ActivityIndicator color={c.primary} /> : <GoldButton label={a.confirm} icon="login" onPress={() => confirm()} height={54} />}
+              {botUrl ? <DarkButton label={via === "bot" ? a.openBot : a.openTelegram} icon="send" onPress={() => openBot()} height={50} /> : null}
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Pressable onPress={() => { setStep("phone"); setError(null); setCode(""); }} hitSlop={8}>
                   <Text style={s.link}>{a.changePhone}</Text>
@@ -196,5 +246,7 @@ const s = StyleSheet.create({
   hidden: { position: "absolute", width: "100%", height: "100%", opacity: 0.011, color: "transparent" },
   link: { ...t.labelLg, color: c.primary },
   perks: { backgroundColor: c.low, borderRadius: 20, padding: 16, gap: 14, borderWidth: 1, borderColor: c.hairline },
+  note: { flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: c.goldTint, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: c.goldBorder },
+  num: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.goldTint, borderWidth: 1, borderColor: c.goldBorder, alignItems: "center", justifyContent: "center" },
   soon: { flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: c.low, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: c.goldBorder },
 });
