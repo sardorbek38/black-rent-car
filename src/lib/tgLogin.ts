@@ -197,3 +197,27 @@ async function finish(chatId: string, loginId: string, phone: string, ipHash: st
 
 /** Eski tokenlarni tozalash (1 kundan eski) */
 export const cleanupTgLogins = () => prisma.telegramLogin.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
+
+// ---- Telegram Gateway (botsiz) ----
+// Kod to'g'ridan-to'g'ri raqam egasining Telegram'iga "Verification Codes" chatiga keladi: botga kirish shart emas.
+// gateway.telegram.org da Telegram raqam bilan kirib, Settings'dan API token olinadi -> TELEGRAM_GATEWAY_TOKEN.
+// Narx: 1 kod ~0.01$ (balans Fragment orqali to'ldiriladi). O'z raqamingizga yuborish bepul.
+export const gatewayEnabled = () => !!process.env.TELEGRAM_GATEWAY_TOKEN;
+
+/** Kodni Telegram Gateway orqali yuboradi. false = yuborilmadi (raqamda Telegram yo'q, balans tugagan va h.k.) */
+export async function sendViaGateway(phone: string, ipHash: string) {
+  const code = await createOtp(phone, ipHash);
+  try {
+    const res = await fetch("https://gatewayapi.telegram.org/sendVerificationMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.TELEGRAM_GATEWAY_TOKEN}` },
+      body: JSON.stringify({ phone_number: phone, code, ttl: 300 }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!data.ok) console.error("Telegram Gateway xatosi", data.error);
+    return !!data.ok;
+  } catch (e) {
+    console.error("Telegram Gateway yuborilmadi", e);
+    return false;
+  }
+}
