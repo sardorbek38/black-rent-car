@@ -32,7 +32,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
           </section>
         ))}
         <section className="card p-6">
-          <h2 className="font-display text-lg font-bold">{ru ? "10. Контакты" : "10. Aloqa"}</h2>
+          <h2 className="font-display text-lg font-bold">{ru ? "13. Контакты" : "13. Aloqa"}</h2>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
             <li>Black Rent Car, {ru ? "г. Ташкент, Узбекистан" : "Toshkent sh., O'zbekiston"}</li>
             <li>{ru ? "Телефон" : "Telefon"}: <a className="text-gold hover:underline" href={site.phoneHref}>{site.phone}</a></li>
