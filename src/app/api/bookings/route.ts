@@ -109,9 +109,11 @@ export async function POST(req: Request) {
       ? `📎 Hujjatlar: ${docs.map((d) => (d.kind === "LICENSE" ? "prava" : "pasport")).join(", ")} (admin panelda)`
       : "📎 Hujjat yuklanmagan";
 
+  const black = await prisma.blacklist.findUnique({ where: { phone } });
   const fmt = (d: Date) => new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tashkent" }).format(d);
   await notifyTelegram(
     [
+      black ? `⛔️ <b>DIQQAT: mijoz qora ro'yxatda!</b> Sabab: ${escapeHtml(black.reason)}` : "",
       `🚗 <b>Yangi bron #${booking.code}</b>`,
       `<b>${escapeHtml(car.brand)} ${escapeHtml(car.model)}</b>`,
       `📅 ${fmt(startAt)} → ${fmt(endAt)} (${days} kun)`,

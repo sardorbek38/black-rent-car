@@ -3,8 +3,9 @@ import type { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatSum, prettyPhone } from "@/lib/format";
 import { Icon } from "@/components/Icon";
+import { RemindersBanner } from "./Reminders";
 import { AdminShell } from "./AdminShell";
-import { deleteBookingDocuments, updateBooking } from "./actions";
+import { addToBlacklist, deleteBookingDocuments, removeFromBlacklist, updateBooking } from "./actions";
 import { yandexLink } from "@/lib/geo";
 import { DeleteDocsButton, SubmitButton } from "./ui";
 
@@ -73,6 +74,8 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
     prisma.booking.count({ where: { createdAt: { gte: monthAgo } } }),
     prisma.booking.count({ where: { status: "ACTIVE" } }),
   ]);
+  const black = new Map((await prisma.blacklist.findMany({ where: { phone: { in: [...new Set(bookings.map((b) => b.phone))] } } })).map((x) => [x.phone, x.reason]));
+  const blackCount = await prisma.blacklist.count();
   const backParams = new URLSearchParams({ ...(status && { status }), ...(q && { q }) }).toString();
   const back = backParams ? `/admin?${backParams}` : "/admin";
   const withQ = (st?: BookingStatus) => { const p = new URLSearchParams({ ...(st && { status: st }), ...(q && { q }) }).toString(); return p ? `/admin?${p}` : "/admin"; };
@@ -96,7 +99,10 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
     <AdminShell active="bookings">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Bronlar</h1>
-        <Link href="/admin/new" className="btn-gold !px-4 !py-2 !text-xs"><Icon name="add" className="!text-[18px]" />Bron qo&apos;shish</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/blacklist" className="btn-ghost !px-4 !py-2 !text-xs"><Icon name="block" className="!text-[18px]" />Qora ro&apos;yxat ({blackCount})</Link>
+          <Link href="/admin/new" className="btn-gold !px-4 !py-2 !text-xs"><Icon name="add" className="!text-[18px]" />Bron qo&apos;shish</Link>
+        </div>
       </div>
       <p className="mt-1 text-xs text-muted">Yangi, tasdiqlangan va ijaradagi bronlar mashina sanasini band qiladi: saytda va ilovada shu kunlar band ko'rinadi. Bekor qilsangiz, sana bo'shaydi.</p>
       {clashCode && (
@@ -105,6 +111,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
           Saqlanmadi: bu mashina shu sanalarga #{clashCode} bron bilan allaqachon tasdiqlangan. Avval o&apos;sha bronni bekor qiling yoki sanani o&apos;zgartiring.
         </p>
       )}
+      <RemindersBanner />
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="card p-4">
@@ -137,13 +144,14 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
       <div className="mt-4 space-y-3">
         {bookings.length === 0 && <p className="card p-10 text-center text-muted">{q ? `"${q}" bo'yicha bron topilmadi.` : "Hozircha bron yo'q."}</p>}
         {bookings.map((b) => (
-          <div key={b.id} className={`card p-4 md:p-5 ${b.status === "NEW" ? "border-gold/50" : ""}`}>
+          <div key={b.id} className={`card p-4 md:p-5 ${black.has(b.phone) ? "!border-red-600/70" : b.status === "NEW" ? "border-gold/50" : ""}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display font-bold">#{b.code}</span>
                   <span className={`badge ${COLOR[b.status]}`}>{LABEL[b.status]}</span>
                   {clash.has(b.id) && <span className="badge bg-danger/20 text-danger">Sanalar ustma-ust!</span>}
+                  {black.has(b.phone) && <span className="badge bg-red-600 text-white">Qora ro&apos;yxatda</span>}
                 </div>
                 <p className="mt-1 text-xs text-dim">Yuborildi: {fmt(b.createdAt)} · til: {b.locale}</p>
               </div>
@@ -193,6 +201,26 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                   </form>
                 ))}
               </div>
+            )}
+            {black.has(b.phone) ? (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-600/50 bg-red-600/10 p-3 text-sm">
+                <p className="flex items-center gap-2 text-danger"><Icon name="block" className="!text-[18px]" />Qora ro&apos;yxat sababi: {black.get(b.phone)}</p>
+                <form action={removeFromBlacklist}>
+                  <input type="hidden" name="phone" value={b.phone} />
+                  <input type="hidden" name="back" value={back} />
+                  <SubmitButton className="text-xs font-bold text-muted hover:text-fg" pendingText="...">Ro&apos;yxatdan chiqarish</SubmitButton>
+                </form>
+              </div>
+            ) : (
+              <details className="mt-3 text-sm">
+                <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-dim hover:text-danger"><Icon name="block" className="!text-[14px]" />Qora ro&apos;yxatga qo&apos;shish</summary>
+                <form action={addToBlacklist} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="phone" value={b.phone} />
+                  <input type="hidden" name="back" value={back} />
+                  <input name="reason" required maxLength={300} placeholder="Sabab: masalan, mashinani urib qaytardi" className="field !w-auto min-w-0 flex-1 !py-2 text-sm" />
+                  <SubmitButton className="inline-flex items-center gap-1 rounded-full bg-red-600 px-4 py-2 text-xs font-bold uppercase text-white hover:bg-red-700" pendingText="...">Qo&apos;shish</SubmitButton>
+                </form>
+              </details>
             )}
             <form action={updateBooking} className="mt-3 flex flex-wrap items-center gap-2">
               <input type="hidden" name="id" value={b.id} />

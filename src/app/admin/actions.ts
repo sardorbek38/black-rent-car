@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { findConflict, lockCar } from "@/lib/availability";
 import { sendStatusPush } from "@/lib/push";
 import { normalizePhone, rentalDays, totalPrice } from "@/lib/format";
-import { TZ_OFFSET } from "@/lib/tashkent";
+import { TZ_OFFSET, dayStart, isYmd } from "@/lib/tashkent";
 import { hashIp, removeDocument } from "@/lib/documents";
 import { checkAdminPassword, clearLoginFails, loginLocked, recordLoginFail, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
@@ -78,6 +78,11 @@ export async function updateBooking(fd: FormData) {
   redirect(url.pathname + url.search);
 }
 
+function date(v: FormDataEntryValue | null) {
+  const s = String(v ?? "");
+  return isYmd(s) ? dayStart(s) : null;
+}
+
 function int(v: FormDataEntryValue | null) {
   const s = String(v ?? "").replace(/\s/g, "");
   if (!s) return null;
@@ -108,6 +113,9 @@ export async function saveCar(fd: FormData) {
     status: String(fd.get("status")) as CarStatus,
     isVisible: fd.get("isVisible") === "on",
     sortOrder: int(fd.get("sortOrder")) ?? 0,
+    insuranceUntil: date(fd.get("insuranceUntil")),
+    inspectionUntil: date(fd.get("inspectionUntil")),
+    oilChangeAt: date(fd.get("oilChangeAt")),
     images: String(fd.get("images") ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
   };
   if (!data.brand || !data.model) return;
@@ -255,4 +263,24 @@ async function saveManualBooking(fd: FormData): Promise<{ error?: string }> {
   revalidatePath("/admin");
   for (const l of ["uz", "ru"]) revalidatePath(`/${l}/cars/${car.slug}`);
   redirect(`/admin?q=${result.code}`);
+}
+
+// Qora ro'yxat: telefon raqami bo'yicha. Bron bloklanmaydi, admin panel va Telegram ogohlantiradi.
+export async function addToBlacklist(fd: FormData) {
+  await requireAdmin();
+  const phone = normalizePhone(String(fd.get("phone") ?? ""));
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 300) || "Sabab yozilmagan";
+  const back = String(fd.get("back") ?? "");
+  if (phone) await prisma.blacklist.upsert({ where: { phone }, update: { reason }, create: { phone, reason } });
+  revalidatePath("/admin");
+  redirect(back.startsWith("/admin") ? back : "/admin/blacklist");
+}
+
+export async function removeFromBlacklist(fd: FormData) {
+  await requireAdmin();
+  const phone = String(fd.get("phone") ?? "");
+  const back = String(fd.get("back") ?? "");
+  await prisma.blacklist.delete({ where: { phone } }).catch(() => {});
+  revalidatePath("/admin");
+  redirect(back.startsWith("/admin") ? back : "/admin/blacklist");
 }
