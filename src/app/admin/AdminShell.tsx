@@ -3,7 +3,7 @@ import Link from "next/link";
 import { logout } from "./actions";
 import { Icon } from "@/components/Icon";
 
-export function AdminShell({ active, children }: { active: "bookings" | "cars" | "reviews" | "customers"; children: React.ReactNode }) {
+export function AdminShell({ active, children }: { active: "bookings" | "calendar" | "stats" | "cars" | "reviews" | "customers"; children: React.ReactNode }) {
   const item = (key: string, href: string, icon: string, label: string) => (
     <Link href={href} title={label} className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm sm:px-4 font-semibold ${active === key ? "bg-raised text-gold" : "text-muted hover:text-fg"}`}>
       <Icon name={icon} className="!text-[18px]" /><span className="hidden sm:inline">{label}</span>
@@ -19,6 +19,8 @@ export function AdminShell({ active, children }: { active: "bookings" | "cars" |
           </Link>
           <nav className="flex gap-1">
             {item("bookings", "/admin", "event_note", "Bronlar")}
+            {item("calendar", "/admin/calendar", "calendar_month", "Kalendar")}
+            {item("stats", "/admin/stats", "insights", "Hisobot")}
             {item("cars", "/admin/cars", "directions_car", "Mashinalar")}
             {item("customers", "/admin/customers", "badge", "Hujjatlar")}
             {item("reviews", "/admin/reviews", "reviews", "Sharhlar")}
