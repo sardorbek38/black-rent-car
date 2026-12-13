@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { AdminShell } from "../../AdminShell";
 import { deleteCar, saveCar } from "../../actions";
 import { DeleteCarButton, ImagesField, SubmitButton } from "../../ui";
+import { tkDate } from "@/lib/tashkent";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,16 @@ export default async function EditCar({ params }: { params: Promise<{ id: string
             <input type="checkbox" name="isVisible" defaultChecked={v?.isVisible ?? true} className="h-5 w-5 accent-[#c9a45c]" />
             Saytda ko&apos;rsatish
           </label>
+        </section>
+
+        <section className="card space-y-4 p-5 lg:col-span-2">
+          <h2 className="font-display font-bold">Eslatmalar</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Sug'urta tugaydi"><input type="date" name="insuranceUntil" defaultValue={v?.insuranceUntil ? tkDate(v.insuranceUntil) : ""} className="field" /></Field>
+            <Field label="Texosmotr tugaydi"><input type="date" name="inspectionUntil" defaultValue={v?.inspectionUntil ? tkDate(v.inspectionUntil) : ""} className="field" /></Field>
+            <Field label="Keyingi moy almashtirish"><input type="date" name="oilChangeAt" defaultValue={v?.oilChangeAt ? tkDate(v.oilChangeAt) : ""} className="field" /></Field>
+          </div>
+          <p className="text-xs text-dim">Muddat 2 hafta qolganda admin panelda, 1 hafta qolganda har kuni ertalab Telegram&apos;da eslatiladi. Yangilaganingizda yangi sanani yozing.</p>
         </section>
 
         <section className="card space-y-4 p-5 lg:col-span-2">

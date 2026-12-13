@@ -56,9 +56,10 @@ export type BookingInput = {
   documents?: string[];
   customerId?: string;
   customerKey?: string;
+  promoCode?: string;
 };
 
-export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "returnAddress" | "rate" | "server" | "network" | "busy";
+export type BookingError = "name" | "phone" | "dates" | "past" | "address" | "returnAddress" | "rate" | "server" | "network" | "busy" | "promo";
 
 export async function createBooking(input: BookingInput): Promise<{ ok: true; code: string; key: string | null } | { ok: false; error: BookingError }> {
   try {
@@ -70,7 +71,20 @@ export async function createBooking(input: BookingInput): Promise<{ ok: true; co
     if (status === 429) return { ok: false, error: "rate" };
     if (status === 409) return { ok: false, error: "busy" };
     const field = data.field as BookingError | undefined;
-    return { ok: false, error: field && ["name", "phone", "dates", "past", "address", "returnAddress"].includes(field) ? field : "server" };
+    return { ok: false, error: field && ["name", "phone", "dates", "past", "address", "returnAddress", "promo"].includes(field) ? field : "server" };
+  } catch {
+    return { ok: false, error: "network" };
+  }
+}
+
+export type PromoError = "invalid" | "expired" | "used" | "rate" | "network";
+/** Promo-kodni tekshiradi: ishlasa foizini qaytaradi */
+export async function checkPromo(code: string): Promise<{ ok: true; code: string; percent: number } | { ok: false; error: PromoError }> {
+  try {
+    const { status, data } = await getJson<{ code?: string; percent?: number; error?: string }>("/api/promo", { method: "POST", body: JSON.stringify({ code }) });
+    if (status === 200 && data.code && typeof data.percent === "number") return { ok: true, code: data.code, percent: data.percent };
+    if (status === 429) return { ok: false, error: "rate" };
+    return { ok: false, error: data.error === "expired" || data.error === "used" ? data.error : "invalid" };
   } catch {
     return { ok: false, error: "network" };
   }

@@ -19,6 +19,9 @@ export function totalPrice(car: Prices, days: number) {
   return rate ? rate * days : null;
 }
 
+/** Promo-kod chegirmasi so'mda, 1000 ga yaxlitlangan (serverdagi formula bilan bir xil) */
+export const discountOf = (total: number | null, percent: number) => (total ? Math.round((total * percent) / 100 / 1000) * 1000 : null);
+
 /** "901234567" -> "90 123 45 67" */
 export function formatPhoneLocal(digits: string) {
   const d = digits.replace(/\D/g, "").slice(0, 9);

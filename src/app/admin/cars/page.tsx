@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatSum } from "@/lib/format";
 import { Icon } from "@/components/Icon";
+import { RemindersBanner } from "../Reminders";
 import { AdminShell } from "../AdminShell";
 import { deleteCar } from "../actions";
 import { DeleteCarButton } from "../ui";
@@ -25,6 +26,7 @@ export default async function AdminCars() {
       {cars.some((c) => !c.pricePerDay) && (
         <p className="mt-4 rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm text-gold">Ba&apos;zi mashinalarda narx yo&apos;q. Saytda ular &quot;Narx so&apos;raladi&quot; deb ko&apos;rinadi.</p>
       )}
+      <RemindersBanner />
       <p className="mt-3 text-xs text-muted">Mashinani tahrirlash va rasm yuklash uchun ustiga bosing. O&apos;chirish uchun qizil savatcha tugmasini bosing.</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {cars.map((c) => (

@@ -1,4 +1,5 @@
 "use server";
+import { randomBytes, randomInt } from "crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -6,6 +7,9 @@ import type { BookingStatus, CarClass, BodyType, Fuel, CarStatus } from "@prisma
 import { prisma } from "@/lib/db";
 import { findConflict, lockCar } from "@/lib/availability";
 import { sendStatusPush } from "@/lib/push";
+import { normalizePhone, rentalDays, totalPrice } from "@/lib/format";
+import { TZ_OFFSET, dayStart, isYmd } from "@/lib/tashkent";
+import { isCode, normalizeCode } from "@/lib/promo";
 import { hashIp, removeDocument } from "@/lib/documents";
 import { checkAdminPassword, clearLoginFails, loginLocked, recordLoginFail, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
@@ -75,6 +79,11 @@ export async function updateBooking(fd: FormData) {
   redirect(url.pathname + url.search);
 }
 
+function date(v: FormDataEntryValue | null) {
+  const s = String(v ?? "");
+  return isYmd(s) ? dayStart(s) : null;
+}
+
 function int(v: FormDataEntryValue | null) {
   const s = String(v ?? "").replace(/\s/g, "");
   if (!s) return null;
@@ -105,6 +114,9 @@ export async function saveCar(fd: FormData) {
     status: String(fd.get("status")) as CarStatus,
     isVisible: fd.get("isVisible") === "on",
     sortOrder: int(fd.get("sortOrder")) ?? 0,
+    insuranceUntil: date(fd.get("insuranceUntil")),
+    inspectionUntil: date(fd.get("inspectionUntil")),
+    oilChangeAt: date(fd.get("oilChangeAt")),
     images: String(fd.get("images") ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
   };
   if (!data.brand || !data.model) return;
@@ -189,4 +201,117 @@ export async function deleteBookingDocuments(fd: FormData) {
   for (const d of docs) await removeDocument(d);
   revalidatePath("/admin");
   redirect(back.startsWith("/admin") ? back : "/admin");
+}
+
+// Telefon orqali yoki ofisga kelgan mijoz bronini admin o'zi kiritadi.
+// Saytdagi bron kabi sana bandligi tekshiriladi va sayt/ilovada darhol band ko'rinadi.
+type ManualState = { error?: string; values?: Record<string, string> };
+export async function createManualBooking(_: ManualState | undefined, fd: FormData): Promise<ManualState> {
+  await requireAdmin();
+  const res = await saveManualBooking(fd);
+  // Xato bo'lsa forma tozalanib ketmasin: yozilgan qiymatlarni qaytaramiz
+  const values = Object.fromEntries(["name", "phone", "totalPrice", "comment", "address", "status"].map((k) => [k, String(fd.get(k) ?? "")]));
+  return { ...res, values };
+}
+
+async function saveManualBooking(fd: FormData): Promise<{ error?: string }> {
+  const carId = String(fd.get("carId") ?? "");
+  const name = String(fd.get("name") ?? "").trim().slice(0, 80);
+  const phone = normalizePhone(String(fd.get("phone") ?? ""));
+  const at = (k: string) => {
+    const v = String(fd.get(k) ?? "");
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? new Date(`${v}:00${TZ_OFFSET}`) : new Date(NaN);
+  };
+  const startAt = at("startAt");
+  const endAt = at("endAt");
+  const status = (["NEW", "CONFIRMED", "ACTIVE"] as const).find((s) => s === fd.get("status")) ?? "CONFIRMED";
+  const pickupType = fd.get("pickupType") === "DELIVERY" ? "DELIVERY" : "OFFICE";
+  const address = String(fd.get("address") ?? "").trim().slice(0, 200) || null;
+  const comment = String(fd.get("comment") ?? "").trim().slice(0, 500) || null;
+  const priceRaw = int(String(fd.get("totalPrice") ?? "").replace(/\D/g, ""));
+
+  if (name.length < 2) return { error: "Mijoz ismini yozing" };
+  if (!phone) return { error: "Telefon raqami noto'g'ri. Masalan: 90 123 45 67" };
+  if (isNaN(+startAt) || isNaN(+endAt)) return { error: "Olish va qaytarish vaqtini tanlang" };
+  if (endAt <= startAt) return { error: "Qaytarish vaqti olish vaqtidan keyin bo'lishi kerak" };
+  if (endAt.getTime() - startAt.getTime() > 90 * 86_400_000) return { error: "Ijara 90 kundan uzun bo'lmasin" };
+  if (pickupType === "DELIVERY" && !address) return { error: "Yetkazish manzilini yozing" };
+  const car = carId ? await prisma.car.findUnique({ where: { id: carId } }) : null;
+  if (!car) return { error: "Mashinani tanlang" };
+
+  const days = rentalDays(startAt, endAt);
+  const total = priceRaw ?? totalPrice(car, days);
+  const result = await prisma.$transaction(async (tx) => {
+    await lockCar(tx, car.id);
+    const other = await findConflict(tx, car.id, startAt, endAt);
+    if (other) return { busy: other.code };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = `BR-${randomInt(100000, 999999)}`;
+      if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue;
+      return tx.booking.create({
+        data: {
+          code, accessKey: randomBytes(16).toString("hex"), carId: car.id, name, phone, startAt, endAt, days, totalPrice: total,
+          pickupType, address: pickupType === "DELIVERY" ? address : null, comment, status, locale: "uz",
+          adminNote: "Admin qo'lda kiritdi",
+        },
+        select: { code: true },
+      });
+    }
+    return null;
+  });
+  if (!result) return { error: "Saqlanmadi, qayta urinib ko'ring" };
+  if ("busy" in result) return { error: `Bu mashina shu vaqtga band: #${result.busy} bron bor. Kalendarda bo'sh kunni tanlang.` };
+  revalidatePath("/admin");
+  for (const l of ["uz", "ru"]) revalidatePath(`/${l}/cars/${car.slug}`);
+  redirect(`/admin?q=${result.code}`);
+}
+
+// Qora ro'yxat: telefon raqami bo'yicha. Bron bloklanmaydi, admin panel va Telegram ogohlantiradi.
+export async function addToBlacklist(fd: FormData) {
+  await requireAdmin();
+  const phone = normalizePhone(String(fd.get("phone") ?? ""));
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 300) || "Sabab yozilmagan";
+  const back = String(fd.get("back") ?? "");
+  if (phone) await prisma.blacklist.upsert({ where: { phone }, update: { reason }, create: { phone, reason } });
+  revalidatePath("/admin");
+  redirect(back.startsWith("/admin") ? back : "/admin/blacklist");
+}
+
+export async function removeFromBlacklist(fd: FormData) {
+  await requireAdmin();
+  const phone = String(fd.get("phone") ?? "");
+  const back = String(fd.get("back") ?? "");
+  await prisma.blacklist.delete({ where: { phone } }).catch(() => {});
+  revalidatePath("/admin");
+  redirect(back.startsWith("/admin") ? back : "/admin/blacklist");
+}
+
+// Promo-kodlar
+export async function savePromo(fd: FormData) {
+  await requireAdmin();
+  const code = normalizeCode(fd.get("code"));
+  const percent = int(fd.get("percent"));
+  const validUntil = date(fd.get("validUntil"));
+  const maxUses = int(fd.get("maxUses"));
+  const note = String(fd.get("note") ?? "").trim().slice(0, 200) || null;
+  if (!isCode(code) || !percent || percent < 1 || percent > 90) redirect("/admin/promo?err=1");
+  // Sana kiritilgan bo'lsa, o'sha kunning oxirigacha amal qiladi
+  const until = validUntil ? new Date(validUntil.getTime() + 86_400_000 - 1) : null;
+  await prisma.promoCode.upsert({
+    where: { code },
+    update: { percent, validUntil: until, maxUses: maxUses || null, note, active: true },
+    create: { code, percent, validUntil: until, maxUses: maxUses || null, note },
+  });
+  revalidatePath("/admin/promo");
+  redirect("/admin/promo");
+}
+
+export async function togglePromo(fd: FormData) {
+  await requireAdmin();
+  const code = String(fd.get("code") ?? "");
+  const op = String(fd.get("op") ?? "");
+  if (op === "delete") await prisma.promoCode.delete({ where: { code } }).catch(() => {});
+  else await prisma.promoCode.update({ where: { code }, data: { active: op === "on" } }).catch(() => {});
+  revalidatePath("/admin/promo");
+  redirect("/admin/promo");
 }

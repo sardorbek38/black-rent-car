@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import type { Dict, Locale } from "@/lib/i18n";
-import { dailyRate, formatSum, rentalDays } from "@/lib/format";
+import { dailyRate, discountOf, formatSum, rentalDays } from "@/lib/format";
 import { parseBusy, rangeBlocked, type BusyJson, type BusyRange } from "@/lib/busy";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { Icon } from "./Icon";
@@ -66,6 +66,27 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
   const [pickNext, setPickNext] = useState<"start" | "end">("start");
   const [datesTouched, setDatesTouched] = useState(false);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  // Promo-kod: "Qo'llash" bosilganda server tekshiradi, chegirma narxda darhol ko'rinadi
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<{ code: string; percent: number } | null>(null);
+  const [promoErr, setPromoErr] = useState("");
+  const [promoBusy, setPromoBusy] = useState(false);
+  async function applyPromo() {
+    const code = promoInput.trim();
+    if (!code) return;
+    setPromoBusy(true);
+    setPromoErr("");
+    try {
+      const res = await fetch("/api/promo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.code) setPromo({ code: data.code, percent: data.percent });
+      else setPromoErr(f.promo.errors[(data.error as keyof typeof f.promo.errors)] ?? f.promo.errors.invalid);
+    } catch {
+      setPromoErr(f.errors.server);
+    }
+    setPromoBusy(false);
+  }
   useEffect(() => {
     if (Object.values(errors).some(Boolean)) alertRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [errors]);
@@ -91,6 +112,8 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
     return isNaN(+s) || isNaN(+e) || e <= s ? null : rentalDays(s, e);
   }, [form.startAt, form.endAt]);
   const rate = days ? dailyRate(car, days) : null;
+  const full = days && rate ? rate * days : null;
+  const discount = promo ? discountOf(full, promo.percent) : null;
   const conflict = !!(busy && days && rangeBlocked(busy, new Date(form.startAt), new Date(form.endAt)));
 
   // Taklif qilingan sanalar band bo'lsa (mijoz hali o'zi tanlamagan), eng yaqin bo'sh kunlarga suramiz
@@ -169,6 +192,7 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
           endAt: new Date(form.endAt).toISOString(),
           locale,
           documents: Object.values(docs).map((d) => d.id).filter(Boolean),
+          promoCode: promo?.code,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -179,6 +203,14 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
         return;
       }
       if (!res.ok) {
+        if (data.field === "promo") {
+          setPromo(null);
+          setPromoOpen(true);
+          setPromoErr(f.promo.errors[(data.reason as keyof typeof f.promo.errors)] ?? f.promo.errors.invalid);
+          setErrors({ form: f.errors.promo });
+          setSending(false);
+          return;
+        }
         if (data.field === "address" || data.field === "returnAddress") {
           setErrors({ [data.field]: f.errors[data.field as "address"] });
           setSending(false);
@@ -330,11 +362,40 @@ export function BookingForm({ car, locale, t }: { car: CarPrices; locale: Locale
       {/* honeypot: odamlar ko'rmaydi */}
       <input type="text" name="website" value={form.website} onChange={set("website")} tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
+      {promo ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-gold/50 bg-gold/10 px-4 py-3 text-sm">
+          <span className="flex items-center gap-2 text-gold"><Icon name="sell" className="!text-[18px]" />{f.promo.applied}: <b>{promo.code}</b> (−{promo.percent}%)</span>
+          <button type="button" onClick={() => { setPromo(null); setPromoInput(""); }} className="text-xs font-semibold text-muted hover:text-fg">{f.promo.remove}</button>
+        </div>
+      ) : !promoOpen ? (
+        <button type="button" onClick={() => setPromoOpen(true)} className="flex items-center gap-2 text-sm font-semibold text-gold hover:underline">
+          <Icon name="sell" className="!text-[18px]" />{f.promo.toggle}
+        </button>
+      ) : (
+        <div>
+          <span className="label">{f.promo.label}</span>
+          <div className="flex gap-2">
+            <input className="field uppercase" value={promoInput} maxLength={20} autoCapitalize="characters" autoComplete="off"
+              onChange={(e) => { setPromoInput(e.target.value); setPromoErr(""); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyPromo(); } }} placeholder="BLACK10" />
+            <button type="button" onClick={applyPromo} disabled={promoBusy || !promoInput.trim()} className="btn-ghost shrink-0 !px-5 disabled:opacity-50">
+              {promoBusy ? f.promo.checking : f.promo.apply}
+            </button>
+          </div>
+          {promoErr && <p className="mt-1.5 text-xs text-danger">{promoErr}</p>}
+        </div>
+      )}
+
       <div className="space-y-2 rounded-xl border border-line bg-ink/60 p-4 text-sm">
         <div className="flex justify-between text-muted"><span>{f.days}</span><span className="text-fg">{days ? `${days} ${f.dayUnit}` : "—"}</span></div>
+        {discount ? (
+          <div className="flex justify-between text-muted"><span>{f.promo.discount} ({promo!.percent}%)</span><span className="text-gold">−{formatSum(discount)} {t.common.sum}</span></div>
+        ) : null}
         <div className="flex items-baseline justify-between border-t border-line pt-2">
           <span className="font-display text-[12px] font-bold uppercase tracking-[0.08em]">{f.total}</span>
-          <span className="font-display text-xl font-bold text-gold">{days && rate ? `${formatSum(rate * days)} ${t.common.sum}` : f.totalTbd}</span>
+          <span className="font-display text-xl font-bold text-gold">
+            {full ? <>{discount ? <s className="mr-2 text-sm font-normal text-dim">{formatSum(full)}</s> : null}{formatSum(full - (discount ?? 0))} {t.common.sum}</> : f.totalTbd}
+          </span>
         </div>
       </div>
 

@@ -47,31 +47,35 @@ enum PickupType {
 }
 
 model Car {
-  id            String    @id @default(cuid())
-  slug          String    @unique
-  brand         String
-  model         String
-  carClass      CarClass
-  bodyType      BodyType
-  year          Int?
-  automatic     Boolean?
-  fuel          Fuel?
-  seats         Int       @default(5)
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  brand           String
+  model           String
+  carClass        CarClass
+  bodyType        BodyType
+  year            Int?
+  automatic       Boolean?
+  fuel            Fuel?
+  seats           Int       @default(5)
   // narxlar so'mda; null = hali aniqlanmagan
-  pricePerDay   Int?
-  price3Days    Int?
-  price7Days    Int?
-  deposit       Int?
-  descriptionUz String    @default("")
-  descriptionRu String    @default("")
-  images        String[]
-  status        CarStatus @default(AVAILABLE)
-  isVisible     Boolean   @default(true)
-  sortOrder     Int       @default(0)
-  bookings      Booking[]
-  reviews       Review[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  pricePerDay     Int?
+  price3Days      Int?
+  price7Days      Int?
+  deposit         Int?
+  descriptionUz   String    @default("")
+  descriptionRu   String    @default("")
+  images          String[]
+  status          CarStatus @default(AVAILABLE)
+  isVisible       Boolean   @default(true)
+  sortOrder       Int       @default(0)
+  // Eslatmalar: muddat yaqinlashsa admin panelda va Telegram'da ogohlantiriladi
+  insuranceUntil  DateTime?
+  inspectionUntil DateTime?
+  oilChangeAt     DateTime?
+  bookings        Booking[]
+  reviews         Review[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 model Booking {
@@ -96,6 +100,9 @@ model Booking {
   comment    String?
   days       Int
   totalPrice Int?
+  // Promo-kod qo'llangan bo'lsa: kod va chegirma summasi (totalPrice chegirmadan keyingi narx)
+  promoCode  String?
+  discount   Int?
   status     BookingStatus     @default(NEW)
   adminNote  String?
   locale     String            @default("uz")
@@ -157,20 +164,20 @@ enum DocumentKind {
 // Mijoz hujjati (haydovchilik guvohnomasi, pasport) surati. Fayl Vercel Blob'da, havola faqat serverda
 // saqlanadi: mijozga ham, saytga ham ko'rsatilmaydi, admin uni /api/admin/documents/[id] orqali ko'radi.
 model BookingDocument {
-  id        String       @id
-  kind      DocumentKind
-  blobUrl   String
-  private   Boolean      @default(false)
-  size      Int
-  mime      String
+  id         String       @id
+  kind       DocumentKind
+  blobUrl    String
+  private    Boolean      @default(false)
+  size       Int
+  mime       String
   // Bron yuborilmaguncha null; 1 kundan keyin bog'lanmagan fayllar o'chiriladi
-  booking   Booking?     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  bookingId String?
+  booking    Booking?     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId  String?
   // Profilga bir marta yuklangan hujjat (bronga emas, mijozga tegishli)
-  customer   Customer?   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer   Customer?    @relation(fields: [customerId], references: [id], onDelete: Cascade)
   customerId String?
-  ipHash    String
-  createdAt DateTime     @default(now())
+  ipHash     String
+  createdAt  DateTime     @default(now())
 
   @@index([bookingId])
   @@index([ipHash, createdAt])
@@ -188,20 +195,20 @@ enum CustomerStatus {
 // Ilova profili: ro'yxatdan o'tishsiz. Telefon o'zi id va maxfiy kalitni saqlaydi, serverda faqat kalit hash'i.
 // Hujjatlar bir marta yuklanadi, admin tasdiqlaydi, keyingi bronlarda qayta so'ralmaydi.
 model Customer {
-  id        String            @id @default(cuid())
-  keyHash   String
-  name      String
-  phone     String
-  status    CustomerStatus    @default(NONE)
-  adminNote String?
-  ipHash    String?
+  id            String            @id @default(cuid())
+  keyHash       String
+  name          String
+  phone         String
+  status        CustomerStatus    @default(NONE)
+  adminNote     String?
+  ipHash        String?
   // Telefon raqami SMS kod bilan tasdiqlangan (akkaunt). Tasdiqlangan raqam bo'yicha faqat bitta akkaunt bo'ladi.
-  phoneVerified Boolean         @default(false)
-  documents BookingDocument[]
-  bookings  Booking[]
-  sessions  CustomerSession[]
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  phoneVerified Boolean           @default(false)
+  documents     BookingDocument[]
+  bookings      Booking[]
+  sessions      CustomerSession[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@index([status, updatedAt])
   @@index([ipHash, createdAt])
@@ -262,4 +269,24 @@ model TelegramLink {
   updatedAt DateTime @updatedAt
 
   @@index([phone, updatedAt])
+}
+
+// Qora ro'yxat: muammoli mijozning telefon raqami. Bron bloklanmaydi, faqat admin ogohlantiriladi.
+model Blacklist {
+  phone     String   @id
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+// Promo-kod: bron narxidan foiz chegirma. Kod katta harflarda saqlanadi.
+model PromoCode {
+  code       String    @id
+  percent    Int
+  active     Boolean   @default(true)
+  validUntil DateTime?
+  // null = cheklanmagan
+  maxUses    Int?
+  uses       Int       @default(0)
+  note       String?
+  createdAt  DateTime  @default(now())
 }
