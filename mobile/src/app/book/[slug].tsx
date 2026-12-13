@@ -10,10 +10,10 @@ import { BackHeader } from "../../components/Header";
 import { MapSheet, type Point } from "../../components/MapSheet";
 import { FadeIn, GoldButton, Icon, tap, type IconName } from "../../components/ui";
 import { MONTH } from "../../components/DatePick";
-import { createBooking, fetchBusy, fetchCar, type BookingError } from "../../lib/api";
+import { checkPromo, createBooking, fetchBusy, fetchCar, type BookingError, type PromoError } from "../../lib/api";
 import { getPushToken } from "../../lib/push";
 import { rangeBlocked, type BusyRange } from "../../lib/busy";
-import { formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
+import { discountOf, formatPhoneLocal, formatSum, rentalDays, totalPrice } from "../../lib/format";
 import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { apiLocale } from "../../lib/i18n";
@@ -84,6 +84,21 @@ export default function Book() {
   const [docs, setDocs] = useState(emptyDocs);
   const [error, setError] = useState<BookingError | null>(null);
   const [sending, setSending] = useState(false);
+  // Promo-kod: "Qo'llash" bosilganda server tekshiradi
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<{ code: string; percent: number } | null>(null);
+  const [promoErr, setPromoErr] = useState<PromoError | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const applyPromo = async () => {
+    const code = promoInput.trim();
+    if (!code || promoBusy) return;
+    setPromoBusy(true);
+    setPromoErr(null);
+    const r = await checkPromo(code);
+    setPromoBusy(false);
+    if (r.ok) { tap("success"); setPromo({ code: r.code, percent: r.percent }); if (error === "promo") setError(null); }
+    else setPromoErr(r.error);
+  };
   const today = useMemo(() => new Date(), []);
   const [busy, setBusy] = useState<BusyRange[]>([]);
   const loadBusy = useCallback(() => { if (slug) fetchBusy(slug).then(setBusy); }, [slug]);
@@ -92,7 +107,9 @@ export default function Book() {
   if (!car) return <View style={{ flex: 1, backgroundColor: c.surface }}><BackHeader title={d.form.title} /></View>;
 
   const days = rentalDays(start, end);
-  const total = totalPrice(car, days);
+  const fullTotal = totalPrice(car, days);
+  const discount = promo ? discountOf(fullTotal, promo.percent) : null;
+  const total = fullTotal != null && discount ? fullTotal - discount : fullTotal;
   const tbd = d.common.tbd;
   const errText = (k: BookingError) => (error === k ? d.form.errors[k] : null);
 
@@ -137,9 +154,11 @@ export default function Book() {
           : {}),
         documents: Object.values(docs).map((x) => x.id).filter((x): x is string => !!x),
         ...(creds ? { customerId: creds.id, customerKey: creds.key } : {}),
+        ...(promo ? { promoCode: promo.code } : {}),
       });
       if (!res.ok) {
         if (res.error === "busy") loadBusy();
+        if (res.error === "promo") { setPromo(null); setPromoErr("invalid"); }
         return setError(res.error);
       }
       tap("success");
@@ -282,6 +301,36 @@ export default function Book() {
               )}
             </Field>
 
+            <Field label={d.form.promo} extra={d.form.optional} error={promoErr ? d.form.promoErrors[promoErr] : errText("promo")}>
+              {promo ? (
+                <View style={[s.input, { flexDirection: "row", alignItems: "center", gap: 10, borderColor: c.primary }]}>
+                  <Icon name="local-offer" size={16} />
+                  <Text style={[s.text, { flex: 1 }]} numberOfLines={1}>{promo.code} (−{promo.percent}%) {d.form.promoApplied}</Text>
+                  <Pressable onPress={() => { setPromo(null); setPromoInput(""); }} hitSlop={10}>
+                    <Text style={{ fontFamily: f.bodyMed, fontSize: 13, color: c.onVariant }}>{d.form.promoRemove}</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  <TextInput
+                    value={promoInput}
+                    onChangeText={(v) => { setPromoInput(v.toUpperCase()); setPromoErr(null); }}
+                    onSubmitEditing={applyPromo}
+                    placeholder={d.form.promoPh}
+                    placeholderTextColor={c.onVariant}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={20}
+                    style={[s.input, s.text, { flex: 1 }, promoErr && s.inputErr]}
+                  />
+                  <Pressable onPress={applyPromo} disabled={!promoInput.trim() || promoBusy}
+                    style={({ pressed }) => [s.input, { justifyContent: "center", paddingHorizontal: 18, opacity: !promoInput.trim() || promoBusy ? 0.5 : 1 }, pressed && { backgroundColor: c.container }]}>
+                    <Text style={{ fontFamily: f.bodyMed, fontSize: 14, color: c.primary }}>{promoBusy ? "…" : d.form.promoApply}</Text>
+                  </Pressable>
+                </View>
+              )}
+            </Field>
+
             <Field label={d.form.comment} extra={d.form.optional}>
               <TextInput
                 value={comment}
@@ -300,8 +349,14 @@ export default function Book() {
             <Text style={[t.section, { marginBottom: 4 }]}>{d.done.total}</Text>
             <View style={s.sumRow}>
               <Text style={s.sumKey}>{days} {d.form.rent.replace(":", "")}</Text>
-              <Text style={s.sumVal}>{total ? `${formatSum(total)} ${d.common.sum}` : d.form.managerSays}</Text>
+              <Text style={s.sumVal}>{fullTotal ? `${formatSum(fullTotal)} ${d.common.sum}` : d.form.managerSays}</Text>
             </View>
+            {discount ? (
+              <View style={s.sumRow}>
+                <Text style={s.sumKey}>{d.form.promoDiscount} ({promo!.percent}%)</Text>
+                <Text style={[s.sumVal, { color: c.primary }]}>−{formatSum(discount)} {d.common.sum}</Text>
+              </View>
+            ) : null}
             {pickup === "DELIVERY" && (
               <View style={s.sumRow}>
                 <Text style={s.sumKey}>{d.form.deliveryFee.replace(":", "")}</Text>
@@ -321,7 +376,7 @@ export default function Book() {
             </View>
           </View>
 
-          {error && ["rate", "server", "network"].includes(error) ? (
+          {error && ["rate", "server", "network", "promo"].includes(error) ? (
             <View style={s.alert}>
               <Icon name="error-outline" color={c.error} />
               <Text style={[s.err, { marginTop: 0, flex: 1 }]}>{d.form.errors[error]}</Text>

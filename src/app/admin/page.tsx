@@ -155,7 +155,10 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
                 </div>
                 <p className="mt-1 text-xs text-dim">Yuborildi: {fmt(b.createdAt)} · til: {b.locale}</p>
               </div>
-              <p className="font-display text-lg font-bold text-gold">{b.totalPrice ? `${formatSum(b.totalPrice)} so'm` : "narx yo'q"}</p>
+              <div className="text-right">
+                <p className="font-display text-lg font-bold text-gold">{b.totalPrice ? `${formatSum(b.totalPrice)} so'm` : "narx yo'q"}</p>
+                {b.promoCode && <p className="text-xs text-muted">Promo {b.promoCode}{b.discount ? `: −${formatSum(b.discount)} so'm` : ""}</p>}
+              </div>
             </div>
             <div className="mt-4 grid gap-3 text-sm md:grid-cols-4">
               <div><p className="text-[10px] font-bold uppercase tracking-wider text-dim">Mashina</p><p className="font-semibold">{b.car.brand} {b.car.model}</p></div>

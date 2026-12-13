@@ -9,6 +9,7 @@ import { findConflict, lockCar } from "@/lib/availability";
 import { sendStatusPush } from "@/lib/push";
 import { normalizePhone, rentalDays, totalPrice } from "@/lib/format";
 import { TZ_OFFSET, dayStart, isYmd } from "@/lib/tashkent";
+import { isCode, normalizeCode } from "@/lib/promo";
 import { hashIp, removeDocument } from "@/lib/documents";
 import { checkAdminPassword, clearLoginFails, loginLocked, recordLoginFail, resetAdminPassword } from "@/lib/adminPassword";
 import { ADMIN_COOKIE, cookieOptions, createToken, verifyToken } from "@/lib/auth";
@@ -283,4 +284,34 @@ export async function removeFromBlacklist(fd: FormData) {
   await prisma.blacklist.delete({ where: { phone } }).catch(() => {});
   revalidatePath("/admin");
   redirect(back.startsWith("/admin") ? back : "/admin/blacklist");
+}
+
+// Promo-kodlar
+export async function savePromo(fd: FormData) {
+  await requireAdmin();
+  const code = normalizeCode(fd.get("code"));
+  const percent = int(fd.get("percent"));
+  const validUntil = date(fd.get("validUntil"));
+  const maxUses = int(fd.get("maxUses"));
+  const note = String(fd.get("note") ?? "").trim().slice(0, 200) || null;
+  if (!isCode(code) || !percent || percent < 1 || percent > 90) redirect("/admin/promo?err=1");
+  // Sana kiritilgan bo'lsa, o'sha kunning oxirigacha amal qiladi
+  const until = validUntil ? new Date(validUntil.getTime() + 86_400_000 - 1) : null;
+  await prisma.promoCode.upsert({
+    where: { code },
+    update: { percent, validUntil: until, maxUses: maxUses || null, note, active: true },
+    create: { code, percent, validUntil: until, maxUses: maxUses || null, note },
+  });
+  revalidatePath("/admin/promo");
+  redirect("/admin/promo");
+}
+
+export async function togglePromo(fd: FormData) {
+  await requireAdmin();
+  const code = String(fd.get("code") ?? "");
+  const op = String(fd.get("op") ?? "");
+  if (op === "delete") await prisma.promoCode.delete({ where: { code } }).catch(() => {});
+  else await prisma.promoCode.update({ where: { code }, data: { active: op === "on" } }).catch(() => {});
+  revalidatePath("/admin/promo");
+  redirect("/admin/promo");
 }

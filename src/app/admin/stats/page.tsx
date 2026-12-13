@@ -84,12 +84,13 @@ export default async function AdminStats({ searchParams }: { searchParams: Promi
     <AdminShell active="stats">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Daromad hisoboti</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/admin/stats?m=${prev}`} className="grid h-10 w-10 place-items-center rounded-full border border-line text-muted hover:text-fg" aria-label="Oldingi oy"><Icon name="chevron_left" /></Link>
           <span className="min-w-36 text-center font-display text-sm font-bold capitalize">{monthName(ym)}</span>
           {ym < current ? (
             <Link href={`/admin/stats?m=${addMonths(ym, 1)}`} className="grid h-10 w-10 place-items-center rounded-full border border-line text-muted hover:text-fg" aria-label="Keyingi oy"><Icon name="chevron_right" /></Link>
           ) : <span className="h-10 w-10" />}
+          <a href={`/api/admin/export?m=${ym}`} className="btn-gold !px-4 !py-2 !text-xs" download><Icon name="upload_file" className="!text-[18px]" />Excel&apos;ga yuklab olish</a>
         </div>
       </div>
       <p className="mt-1 text-xs text-muted">Faqat tasdiqlangan, ijaradagi va yakunlangan bronlar hisoblanadi. Bron qaysi oyda boshlangan bo&apos;lsa, uning summasi o&apos;sha oyga yoziladi.</p>

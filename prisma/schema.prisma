@@ -100,6 +100,9 @@ model Booking {
   comment    String?
   days       Int
   totalPrice Int?
+  // Promo-kod qo'llangan bo'lsa: kod va chegirma summasi (totalPrice chegirmadan keyingi narx)
+  promoCode  String?
+  discount   Int?
   status     BookingStatus     @default(NEW)
   adminNote  String?
   locale     String            @default("uz")
@@ -273,4 +276,17 @@ model Blacklist {
   phone     String   @id
   reason    String
   createdAt DateTime @default(now())
+}
+
+// Promo-kod: bron narxidan foiz chegirma. Kod katta harflarda saqlanadi.
+model PromoCode {
+  code       String    @id
+  percent    Int
+  active     Boolean   @default(true)
+  validUntil DateTime?
+  // null = cheklanmagan
+  maxUses    Int?
+  uses       Int       @default(0)
+  note       String?
+  createdAt  DateTime  @default(now())
 }

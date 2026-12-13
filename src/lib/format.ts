@@ -30,3 +30,6 @@ export function prettyPhone(p: string) {
   const d = p.replace(/\D/g, "").slice(3);
   return `+998 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 7)} ${d.slice(7, 9)}`;
 }
+
+/** Promo-kod chegirmasi so'mda, 1000 ga yaxlitlangan. Server ham, sayt/ilova ham shu formuladan foydalanadi. */
+export const discountOf = (total: number | null, percent: number) => (total ? Math.round((total * percent) / 100 / 1000) * 1000 : null);

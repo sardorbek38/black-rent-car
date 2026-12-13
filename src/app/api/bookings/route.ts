@@ -8,6 +8,7 @@ import { cleanPushToken } from "@/lib/push";
 import { validPoint, yandexLink } from "@/lib/geo";
 import { MAX_DOCS_PER_BOOKING, hashIp, isDocId } from "@/lib/documents";
 import { authCustomer } from "@/lib/customer";
+import { discountOf, normalizeCode, redeemPromo } from "@/lib/promo";
 
 export const runtime = "nodejs";
 
@@ -20,6 +21,8 @@ type Body = {
   documents?: unknown;
   // Ilova profili (hujjatlari profilda bo'lsa, bronda qayta so'ralmaydi)
   customerId?: string; customerKey?: string;
+  // Promo-kod (ixtiyoriy; eski ilova versiyasi yubormaydi)
+  promoCode?: string;
 };
 
 const mapLink = (p: { lat: number; lng: number } | null) => (p ? ` (<a href="${yandexLink(p.lat, p.lng)}">xaritada</a>)` : "");
@@ -72,18 +75,25 @@ export async function POST(req: Request) {
   const customer = await authCustomer(body.customerId, body.customerKey);
 
   const days = rentalDays(startAt, endAt);
-  const total = totalPrice(car, days);
+  const fullPrice = totalPrice(car, days);
+  const promoRaw = normalizeCode(body.promoCode);
 
   // Bir mashinani bir vaqtga ikki marta bron qilib bo'lmaydi. Qulf parallel so'rovlarni navbatga qo'yadi.
   const result = await prisma.$transaction(async (tx) => {
     await lockCar(tx, car.id);
     if (await findConflict(tx, car.id, startAt, endAt)) return "busy" as const;
+    // Promo-kod: noto'g'ri bo'lsa bron yaratilmaydi, mijoz formada xatoni ko'radi
+    const promo = promoRaw ? await redeemPromo(tx, promoRaw) : null;
+    if (promo && "error" in promo) return { promoError: promo.error };
+    const discount = promo ? discountOf(fullPrice, promo.percent) : null;
+    const total = fullPrice != null && discount ? fullPrice - discount : fullPrice;
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = `BR-${randomInt(100000, 999999)}`;
       if (await tx.booking.findUnique({ where: { code }, select: { id: true } })) continue; // kod takrorlansa qayta urinamiz
       const created = await tx.booking.create({
         data: {
           code, accessKey, ipHash, customerId: customer?.id, carId: car.id, name, phone, startAt, endAt, pickupType, address, comment, days, totalPrice: total, locale, pushToken,
+          promoCode: promo?.code ?? null, discount,
           lat: point?.lat, lng: point?.lng,
           returnType, retAddress: returnAddress, retLat: returnPoint?.lat, retLng: returnPoint?.lng,
         },
@@ -99,6 +109,7 @@ export async function POST(req: Request) {
     return null;
   });
   if (result === "busy") return bad("busy", 409);
+  if (result && "promoError" in result) return NextResponse.json({ error: "invalid", field: "promo", reason: result.promoError }, { status: 400 });
   const booking = result;
   if (!booking) return bad("server", 500);
   const docs = docIds.length ? await prisma.bookingDocument.findMany({ where: { bookingId: booking.id }, select: { kind: true } }) : [];
@@ -123,7 +134,8 @@ export async function POST(req: Request) {
       returnType === "DELIVERY" ? `↩️ Qaytarish: ${escapeHtml(returnAddress ?? "")}${mapLink(returnPoint)}` : returnType === "OFFICE" ? "↩️ Ofisga qaytaradi" : "",
       comment ? `💬 ${escapeHtml(comment)}` : "",
       docLine,
-      `💰 ${total ? `${formatSum(total)} so'm` : "narx belgilanmagan"}`,
+      `💰 ${booking.totalPrice ? `${formatSum(booking.totalPrice)} so'm` : "narx belgilanmagan"}`,
+      booking.promoCode ? `🏷 Promo-kod: ${booking.promoCode}${booking.discount ? ` (−${formatSum(booking.discount)} so'm)` : ""}` : "",
       `🌐 Til: ${locale}`,
     ].filter(Boolean).join("\n"),
   );
