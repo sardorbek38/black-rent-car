@@ -1,11 +1,12 @@
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
+import { useEffect, useState } from "react";
+import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Heart, PriceLine, gearbox } from "../../components/CarCards";
 import { PhotoViewer } from "../../components/PhotoViewer";
-import { BackHeader, ShellHeader } from "../../components/Header";
+import { BackHeader, FloatBack } from "../../components/Header";
 import { MonthCalendar } from "../../components/DateSheet";
 import { Reviews } from "../../components/Reviews";
 import { DarkButton, FadeIn, Icon, tap, type IconName } from "../../components/ui";
@@ -25,7 +26,6 @@ export default function CarScreen() {
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
-  const gallery = useRef<ScrollViewInstance>(null);
   const car = cars.find((x) => x.slug === slug);
   const [busyList, setBusyList] = useState<BusyRange[]>([]);
   useEffect(() => { if (slug) fetchBusy(slug).then(setBusyList); }, [slug]);
@@ -68,25 +68,18 @@ export default function CarScreen() {
     ["support-agent", d.car.perkSupport],
     ["workspace-premium", d.car.guaranteeTitle],
   ];
-  const galleryW = width - 32;
-  const galleryH = Math.round(galleryW * 0.68);
+  const galleryW = width;
+  const galleryH = Math.round(width * 0.95);
 
-  const go = (i: number) => {
-    const n = (i + car.images.length) % car.images.length;
-    gallery.current?.scrollTo({ x: n * galleryW, animated: true });
-    setPage(n);
-  };
   const share = () =>
     Share.share({ message: `${d.car.shareText.replace("{car}", name)}\n${API_BASE}/${apiLocale(locale)}/cars/${car.slug}\n${site.phone}` }).catch(() => {});
 
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
-      <ShellHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 130 + insets.bottom }} keyboardShouldPersistTaps="handled">
-        {/* Galereya (Figma: yumaloq karta, ulashish va yurakcha, strelkalar) */}
+        {/* Galereya: ekran eniga to'liq katta rasm, ustida orqaga, ulashish va yurakcha */}
         <View style={[s.gallery, { height: galleryH }]}>
           <ScrollView
-            ref={gallery}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
@@ -99,24 +92,22 @@ export default function CarScreen() {
               </Pressable>
             ))}
           </ScrollView>
-          <View style={s.topBtns}>
+          <LinearGradient pointerEvents="none" colors={["rgba(24,26,23,0.35)", "transparent"]} style={s.topFade} />
+          <LinearGradient pointerEvents="none" colors={["transparent", c.surface]} style={s.fade} />
+          <View style={[s.topBtns, { top: insets.top + 10 }]}>
+            <FloatBack />
+            <View style={{ flex: 1 }} />
             <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
               <Icon name="share" size={18} />
             </Pressable>
             <Heart slug={car.slug} size={19} />
           </View>
-          {car.images.length > 1 ? (
-            <>
-              <Pressable accessibilityLabel="‹" onPress={() => go(page - 1)} style={[s.arrow, { left: 10 }]}><Icon name="arrow-back" size={20} /></Pressable>
-              <Pressable accessibilityLabel="›" onPress={() => go(page + 1)} style={[s.arrow, { right: 10 }]}><Icon name="chevron-right" size={20} /></Pressable>
-            </>
-          ) : null}
           <View style={s.dots}>
             {car.images.map((img, i) => <View key={img} style={[s.dot, i === page && s.dotActive]} />)}
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: 16, gap: 22, paddingTop: 16 }}>
+        <View style={{ paddingHorizontal: 16, gap: 22, paddingTop: 4 }}>
           {/* Sarlavha */}
           <FadeIn style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -224,11 +215,12 @@ export default function CarScreen() {
 }
 
 const s = StyleSheet.create({
-  gallery: { marginHorizontal: 16, marginTop: 4, borderRadius: 26, overflow: "hidden", backgroundColor: c.ink },
-  topBtns: { position: "absolute", top: 12, right: 12, flexDirection: "row", gap: 8 },
+  gallery: { backgroundColor: c.ink },
+  topFade: { position: "absolute", left: 0, right: 0, top: 0, height: 120 },
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 90 },
+  topBtns: { position: "absolute", left: 16, right: 16, flexDirection: "row", gap: 8 },
   share: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.88)", alignItems: "center", justifyContent: "center" },
-  arrow: { position: "absolute", top: "50%", marginTop: -20, width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.88)", alignItems: "center", justifyContent: "center" },
-  dots: { position: "absolute", bottom: 12, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 },
+  dots: { position: "absolute", bottom: 22, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.6)" },
   dotActive: { width: 18, backgroundColor: c.lime },
   h1: { fontFamily: f.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.9, color: c.onSurface },
