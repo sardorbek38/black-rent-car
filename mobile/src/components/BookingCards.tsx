@@ -9,16 +9,16 @@ import type { Dict } from "../lib/i18n";
 import { carImage } from "../lib/images";
 import type { SavedBooking } from "../lib/profile";
 import { site } from "../lib/site";
-import { c, f, shadowSoft } from "../lib/theme";
+import { c, f, shadowSoft, themed } from "../lib/theme";
 import { DarkButton, GoldButton, Icon, PressScale, type IconName } from "./ui";
 
-export const STATUS_STYLE: Record<BookingStatus, { color: string; bg: string; icon: IconName }> = {
+export const STATUS_STYLE: Record<BookingStatus, { color: string; bg: string; icon: IconName }> = themed(() => ({
   NEW: { color: c.amberText, bg: c.amberSoft, icon: "hourglass-top" },
   CONFIRMED: { color: c.greenText, bg: c.greenSoft, icon: "check-circle" },
   ACTIVE: { color: c.onLime, bg: c.lime, icon: "directions-car" },
   DONE: { color: c.onVariant, bg: c.container, icon: "flag" },
   CANCELLED: { color: c.error, bg: c.errorSoft, icon: "cancel" },
-};
+}));
 
 export const isActive = (b: SavedBooking) => b.status === "NEW" || b.status === "CONFIRMED" || b.status === "ACTIVE";
 
@@ -120,7 +120,7 @@ export function BookingTabs({ tab, setTab, active, history, d }: { tab: "active"
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   tabs: { flexDirection: "row", borderRadius: 999, backgroundColor: c.container, padding: 4 },
   tab: { flex: 1, height: 40, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   count: { fontFamily: f.bodySemi, fontSize: 11, paddingHorizontal: 7, borderRadius: 999, overflow: "hidden", fontVariant: ["tabular-nums"] },
@@ -135,4 +135,4 @@ const s = StyleSheet.create({
   name: { flexShrink: 1, fontFamily: f.display, fontSize: 15, color: c.onSurface },
   code: { fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }), fontSize: 11, color: c.onVariant },
   footText: { flexShrink: 1, fontFamily: f.body, fontSize: 12, color: c.onVariant },
-});
+}));

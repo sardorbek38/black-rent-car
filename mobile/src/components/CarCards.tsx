@@ -6,7 +6,7 @@ import { useStore } from "../lib/store";
 import { useProfile } from "../lib/profile";
 import type { Dict } from "../lib/i18n";
 import { carImage } from "../lib/images";
-import { c, f, shadowSoft } from "../lib/theme";
+import { c, f, shadowSoft, themed } from "../lib/theme";
 import type { Car, CarClass } from "../lib/types";
 import { GlassBadge, Icon, PressScale, tap, type IconName } from "./ui";
 
@@ -155,7 +155,7 @@ export function PickRow({ car, d }: { car: Car; d: Dict }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   carousel: { width: 280, backgroundColor: c.low, borderRadius: 26, padding: 6, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   carouselImg: { aspectRatio: 16 / 10, borderRadius: 20, overflow: "hidden", backgroundColor: c.ink },
   name: { fontFamily: f.display, fontSize: 16, color: c.onSurface, letterSpacing: -0.2 },
@@ -168,9 +168,9 @@ const s = StyleSheet.create({
   bookPill: { height: 48, paddingHorizontal: 22, borderRadius: 999, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
   goRound: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
   catalog: { backgroundColor: c.low, borderRadius: 26, padding: 6, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
-  heart: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.88)", alignItems: "center", justifyContent: "center" },
+  heart: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.floatBg, alignItems: "center", justifyContent: "center" },
   heartOn: { backgroundColor: c.lime },
   avail: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   pick: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: c.low, borderRadius: 24, padding: 10, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   chev: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
-});
+}));

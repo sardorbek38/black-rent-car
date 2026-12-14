@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import type { Dict, Locale } from "../lib/i18n";
-import { c, f } from "../lib/theme";
+import { c, f, themed } from "../lib/theme";
 
 // Mahalliy sana tanlagich: 30 kunlik kunlar qatori + soatlar qatori.
 // Tizim kalendari o'rniga: tezroq, bir xil ko'rinadi va qo'shimcha kutubxona kerak emas.
@@ -95,7 +95,7 @@ export function DatePick({ value, onChange, minDay, locale, t, blocked }: {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   day: { width: DAY_W, alignItems: "center", paddingVertical: 9, borderRadius: 14, borderWidth: 1, borderColor: c.high, backgroundColor: c.low, gap: 1 },
   dayBusy: { opacity: 0.45, borderColor: c.error },
   dot: { position: "absolute", bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: c.error },
@@ -104,4 +104,4 @@ const st = StyleSheet.create({
   dayNum: { fontFamily: f.display, fontSize: 18, color: c.onSurface },
   hour: { width: HOUR_W, alignItems: "center", paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: c.high, backgroundColor: c.low },
   hourText: { fontFamily: f.bodySemi, fontSize: 13, color: c.onSurface },
-});
+}));

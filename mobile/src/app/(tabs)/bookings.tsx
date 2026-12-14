@@ -8,7 +8,7 @@ import { FadeIn, Icon } from "../../components/ui";
 import { authText } from "../../lib/authText";
 import { useProfile } from "../../lib/profile";
 import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { c, f, t, themed } from "../../lib/theme";
 
 const SEC = {
   uz: ["Faol bronlar", "Bronlar tarixi"],
@@ -66,8 +66,8 @@ export default function MyBookings() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   warn: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline, padding: 12 },
   empty: { alignItems: "center", gap: 16, borderRadius: 24, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline, paddingVertical: 36, paddingHorizontal: 24 },
   smallGold: { height: 46, paddingHorizontal: 22, borderRadius: 999, backgroundColor: c.primary, alignItems: "center", justifyContent: "center" },
-});
+}));

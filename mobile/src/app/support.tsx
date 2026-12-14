@@ -7,7 +7,7 @@ import { Dot, Icon, IconCircle, type IconName } from "../components/ui";
 import { site, telegramHref, whatsappHref } from "../lib/site";
 import { apiLocale } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { c, f, shadowSoft, t } from "../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../lib/theme";
 
 function Item({ icon, label, value, sub, action }: { icon: IconName; label: string; value: string; sub?: string; action?: ReactNode }) {
   return (
@@ -160,7 +160,7 @@ export default function Support() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: { backgroundColor: c.low, borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   faq: { backgroundColor: c.container, borderRadius: 16, padding: 14, gap: 8 },
   mini: { ...t.labelSm, color: c.onVariant, backgroundColor: c.container, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
@@ -170,4 +170,4 @@ const s = StyleSheet.create({
   square: { width: 34, height: 34, borderRadius: 11, backgroundColor: c.low, alignItems: "center", justifyContent: "center", marginTop: 2 },
   badge247: { flexShrink: 0, fontFamily: f.extra, fontSize: 10, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
   supportBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", marginTop: 8, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-});
+}));

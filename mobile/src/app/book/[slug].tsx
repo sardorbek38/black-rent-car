@@ -18,7 +18,7 @@ import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { c, f, shadowSoft, t } from "../../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../../lib/theme";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -435,7 +435,7 @@ export default function Book() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   section: { backgroundColor: c.low, borderRadius: 24, padding: 16, gap: 18, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   carCard: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 24, padding: 8, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   thumb: { width: 96, height: 64, borderRadius: 16, backgroundColor: c.surface },
@@ -461,5 +461,5 @@ const s = StyleSheet.create({
   sumVal: { fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface },
   mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.lime },
   alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 16, backgroundColor: c.errorSoft, padding: 12 },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: "#fff", ...shadowSoft, shadowOffset: { width: 0, height: -4 } },
-});
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: c.sheet, ...shadowSoft, shadowOffset: { width: 0, height: -4 } },
+}));

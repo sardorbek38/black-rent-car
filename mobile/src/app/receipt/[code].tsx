@@ -10,7 +10,7 @@ import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { site, telegramHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { c, f, t, themed } from "../../lib/theme";
 
 // Bron kvitansiyasi (telefonda saqlangan ma'lumotdan)
 export default function Receipt() {
@@ -68,8 +68,8 @@ export default function Receipt() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: { backgroundColor: c.low, borderRadius: 20, padding: 18, gap: 14, borderWidth: 1, borderColor: c.goldHairline },
   thumb: { width: 96, height: 72, borderRadius: 12, backgroundColor: c.lowest },
   divider: { height: 1, backgroundColor: c.highest, borderStyle: "dashed" },
-});
+}));

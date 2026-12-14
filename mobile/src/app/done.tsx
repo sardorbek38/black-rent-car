@@ -8,7 +8,7 @@ import { formatSum } from "../lib/format";
 import { carImage } from "../lib/images";
 import { site } from "../lib/site";
 import { useStore } from "../lib/store";
-import { c, f, shadowSoft, t } from "../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../lib/theme";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const day = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:00`; };
@@ -95,7 +95,7 @@ export default function Done() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   glow: { position: "absolute", top: -24, width: 176, height: 176, borderRadius: 88, backgroundColor: c.limeSoft },
   ring: { width: 88, height: 88, borderRadius: 44, padding: 0, marginBottom: 20, shadowColor: c.lime, shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
   ringInner: { flex: 1, borderRadius: 44, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
@@ -106,4 +106,4 @@ const s = StyleSheet.create({
   carRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.container, borderRadius: 16, padding: 12 },
   help: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: c.low, borderRadius: 20, padding: 14, borderWidth: 1, borderColor: c.hairline },
   helpIcon: { padding: 8, borderRadius: 8, backgroundColor: c.high },
-});
+}));

@@ -2,7 +2,7 @@ import { Feather, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-ico
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
-import { c, f, shadowGold, shadowSoft, t } from "../lib/theme";
+import { c, f, shadowGold, shadowSoft, t, themed } from "../lib/theme";
 
 export type IconName = ComponentProps<typeof MaterialIcons>["name"];
 
@@ -28,7 +28,7 @@ const MAP: Partial<Record<string, Mapped>> = {
   "local-gas-station": ["M", "gas-station-outline"], "airline-seat-recline-extra": ["F", "users"], "event-seat": ["F", "users"], badge: ["M", "card-account-details-outline"],
   storefront: ["M", "storefront-outline"], eco: ["M", "leaf"], work: ["F", "briefcase"], "diversity-3": ["F", "users"], devices: ["F", "smartphone"],
   "all-inclusive": ["M", "all-inclusive"], "check-box": ["M", "checkbox-marked"], "check-box-outline-blank": ["M", "checkbox-blank-outline"],
-  viewport: ["F", "maximize-2"], "rate-review": ["F", "message-circle"],
+  viewport: ["F", "maximize-2"], "light-mode": ["F", "sun"], "dark-mode": ["F", "moon"], "brightness-auto": ["F", "smartphone"], "rate-review": ["F", "message-circle"],
 };
 
 export function Icon({ name, size = 18, color = c.onSurface, style }: { name: IconName; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
@@ -160,7 +160,7 @@ export function IconCircle({ name, size = 40, bg = c.goldTint, iconSize = 20 }: 
   );
 }
 
-export const st = StyleSheet.create({
+export const st = themed(() => StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, paddingHorizontal: 16 },
   gold: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, paddingHorizontal: 22, backgroundColor: c.primary, ...shadowGold },
   dark: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, paddingHorizontal: 18 },
@@ -169,4 +169,4 @@ export const st = StyleSheet.create({
   card: { backgroundColor: c.low, borderRadius: 24, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   hairline: { borderWidth: 1, borderColor: c.hairline },
   step: { width: 28, height: 28, borderRadius: 14, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
-});
+}));

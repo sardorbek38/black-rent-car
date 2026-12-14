@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "../lib/store";
-import { c, f, shadowSoft } from "../lib/theme";
+import { c, f, shadowSoft, themed } from "../lib/theme";
 import { Icon } from "./ui";
 
 const CITY = { uz: "Toshkent", ru: "Ташкент", en: "Tashkent" } as const;
@@ -105,12 +105,12 @@ export function FloatBack() {
   );
 }
 
-const glassBg = Platform.OS === "web"
-  ? ({ backgroundColor: "rgba(255,255,255,0.82)", backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)" } as object)
-  : { backgroundColor: "rgba(255,255,255,0.96)" };
+const glassBg = () => Platform.OS === "web"
+  ? ({ backgroundColor: c.glassBgWeb, backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)" } as object)
+  : { backgroundColor: c.glassBg };
 
-const s = StyleSheet.create({
-  shell: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 22, paddingVertical: 8, paddingLeft: 8, paddingRight: 8, borderWidth: 1, borderColor: "rgba(255,255,255,0.9)", ...glassBg, ...shadowSoft },
+const s = themed(() => StyleSheet.create({
+  shell: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 22, paddingVertical: 8, paddingLeft: 8, paddingRight: 8, borderWidth: 1, borderColor: c.glassEdge, ...glassBg(), ...shadowSoft },
   logo: { backgroundColor: c.ink, alignItems: "center", justifyContent: "center" },
   logoText: { fontFamily: f.extra, color: c.lime, letterSpacing: -0.8 },
   brand: { fontFamily: f.display, fontSize: 15, letterSpacing: -0.3, color: c.onSurface },
@@ -121,5 +121,5 @@ const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface, zIndex: 10, gap: 14 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
   pageTitle: { flex: 1, fontFamily: f.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.9, color: c.onSurface },
-  float: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center", ...shadowSoft },
-});
+  float: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.floatBg, alignItems: "center", justifyContent: "center", ...shadowSoft },
+}));

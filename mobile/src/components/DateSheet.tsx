@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewIn
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { rangeBlocked, startBlocked, type BusyRange } from "../lib/busy";
 import type { Dict, Locale } from "../lib/i18n";
-import { c, f, t } from "../lib/theme";
+import { c, f, t, themed } from "../lib/theme";
 import { MONTH } from "./DatePick";
 import { GoldButton, Icon } from "./ui";
 
@@ -226,7 +226,7 @@ export function RangeSheet({ visible, start, end, focus = "start", onApply, onCl
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(24,26,23,0.45)" },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderTopWidth: 1, borderColor: c.hairline, paddingHorizontal: 20, paddingTop: 12, gap: 16 },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.container },
@@ -253,4 +253,4 @@ const s = StyleSheet.create({
   hourOn: { backgroundColor: c.primary, borderColor: c.primary },
   hourText: { fontFamily: f.bodyMed, fontSize: 13, color: c.onSurface },
   clear: { flex: 1, height: 56, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-});
+}));

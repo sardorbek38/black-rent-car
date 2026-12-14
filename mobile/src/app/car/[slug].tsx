@@ -17,7 +17,7 @@ import { fetchBusy } from "../../lib/api";
 import type { BusyRange } from "../../lib/busy";
 import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { c, f, shadowSoft, t } from "../../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../../lib/theme";
 
 export default function CarScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -214,12 +214,12 @@ export default function CarScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   gallery: { backgroundColor: c.ink },
   topFade: { position: "absolute", left: 0, right: 0, top: 0, height: 120 },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 90 },
   topBtns: { position: "absolute", left: 16, right: 16, flexDirection: "row", gap: 8 },
-  share: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(255,255,255,0.88)", alignItems: "center", justifyContent: "center" },
+  share: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.floatBg, alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 22, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.6)" },
   dotActive: { width: 18, backgroundColor: c.lime },
@@ -234,7 +234,7 @@ const s = StyleSheet.create({
   pct: { fontFamily: f.display, fontSize: 10, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   perk: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   perkIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 14, backgroundColor: "#fff", ...shadowSoft, shadowOffset: { width: 0, height: -4 } },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 14, backgroundColor: c.sheet, ...shadowSoft, shadowOffset: { width: 0, height: -4 } },
   round: { width: 54, height: 54, borderRadius: 27, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
   bookBtn: { height: 54, borderRadius: 999, backgroundColor: c.primary, paddingHorizontal: 28, alignItems: "center", justifyContent: "center" },
-});
+}));

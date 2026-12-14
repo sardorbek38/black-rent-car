@@ -11,7 +11,7 @@ import { DarkButton, FadeIn, Icon, IconCircle } from "../../components/ui";
 import { fetchBusyCars } from "../../lib/api";
 import { site } from "../../lib/site";
 import { useStore } from "../../lib/store";
-import { c, f, shadowSoft, t } from "../../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../../lib/theme";
 import type { Car } from "../../lib/types";
 
 type Filter = "ALL" | "ECONOM" | "COMFORT" | "BUSINESS" | "PREMIUM" | "SUV";
@@ -192,7 +192,7 @@ export default function Cars() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   countChip: { fontFamily: f.bodySemi, fontSize: 12, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: "hidden" },
   search: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.low, borderRadius: 18, paddingHorizontal: 16, height: 54, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   searchText: { flex: 1, height: "100%", fontFamily: f.body, fontSize: 15, color: c.onSurface, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
@@ -201,13 +201,13 @@ const s = StyleSheet.create({
   dateLabel: { fontFamily: f.body, fontSize: 12, color: c.onVariant },
   dateValue: { fontFamily: f.display, fontSize: 14, color: c.onSurface },
   switch: { width: 40, height: 24, borderRadius: 12, backgroundColor: c.high, padding: 3, justifyContent: "center" },
-  switchOn: { backgroundColor: c.ink },
-  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: "#fff" },
-  knobOn: { alignSelf: "flex-end", backgroundColor: c.lime },
+  switchOn: { backgroundColor: c.switchOn },
+  knob: { width: 18, height: 18, borderRadius: 9, backgroundColor: c.knob },
+  knobOn: { alignSelf: "flex-end", backgroundColor: c.knobOn },
   sortBtn: { flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: c.container },
   chip: { height: 40, justifyContent: "center", borderRadius: 999, paddingHorizontal: 18, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline },
   chipActive: { backgroundColor: c.lime, borderColor: c.lime },
   empty: { alignItems: "center", gap: 12, marginTop: 12, padding: 24, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: c.outlineVariant },
   help: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 4, padding: 16, borderRadius: 24, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline },
   helpIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
-});
+}));

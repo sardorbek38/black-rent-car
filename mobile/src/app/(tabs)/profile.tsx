@@ -7,7 +7,7 @@ import { PriceLine } from "../../components/CarCards";
 import { askSource, pickPhoto } from "../../components/DocsPicker";
 import { PageHeader } from "../../components/Header";
 import { TAB_BAR_SPACE } from "../../components/TabBar";
-import { DarkButton, FadeIn, GoldButton, Icon, PressScale, type IconName } from "../../components/ui";
+import { DarkButton, FadeIn, GoldButton, Icon, PressScale, tap, type IconName } from "../../components/ui";
 import type { CustomerStatus } from "../../lib/api";
 import { authText } from "../../lib/authText";
 import { formatPhoneLocal } from "../../lib/format";
@@ -16,14 +16,15 @@ import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { site, telegramHref, whatsappHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
-import { c, f, shadowSoft, t } from "../../lib/theme";
+import { c, currentScheme, f, shadowSoft, t, themed, type ThemeMode } from "../../lib/theme";
+import { useThemeMode } from "../../lib/themeMode";
 
-const DOC_STATUS_STYLE: Record<CustomerStatus, { color: string; bg: string; icon: IconName }> = {
+const DOC_STATUS_STYLE: Record<CustomerStatus, { color: string; bg: string; icon: IconName }> = themed(() => ({
   NONE: { color: c.onVariant, bg: c.container, icon: "upload-file" },
   PENDING: { color: c.amberText, bg: c.amberSoft, icon: "hourglass-top" },
   VERIFIED: { color: c.greenText, bg: c.greenSoft, icon: "verified" },
   REJECTED: { color: c.error, bg: c.errorSoft, icon: "error-outline" },
-};
+}));
 
 /** Figma: sozlamalar ro'yxatidagi qator (ikonka kvadratda, o'ngda strelka) */
 function Row({ icon, title, sub, right, onPress, danger, first }: { icon: IconName; title: string; sub?: string; right?: ReactNode; onPress?: () => void; danger?: boolean; first?: boolean }) {
@@ -41,6 +42,7 @@ function Row({ icon, title, sub, right, onPress, danger, first }: { icon: IconNa
 
 export default function ProfileScreen() {
   const { t: d, locale, setLocale, cars } = useStore();
+  const { mode, scheme, setMode } = useThemeMode();
   const p = useProfile();
   const { ready, profile, saveProfile, bookings, avatar, setAvatar, favorites, info, uploadProfileDoc, refreshInfo, pushEnabled, setPushEnabled, clearAll, account, signOut } = p;
   const a = authText(locale);
@@ -250,11 +252,34 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Ko'rinish: kunduzgi / tungi */}
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name={scheme === "dark" ? "dark-mode" : "light-mode"} size={15} color={c.onVariant} />
+            <Text style={t.section}>{d.account.theme}</Text>
+          </View>
+          <View style={s.segment}>
+            {([
+              ["system", "brightness-auto", d.account.themeAuto],
+              ["light", "light-mode", d.account.themeLight],
+              ["dark", "dark-mode", d.account.themeDark],
+            ] as [ThemeMode, IconName, string][]).map(([m, icon, label]) => {
+              const on = mode === m;
+              return (
+                <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { if (!on) { tap(); setMode(m); } }} style={[s.segItem, on && s.segOn]}>
+                  <Icon name={icon} size={16} color={on ? c.onLime : c.onVariant} />
+                  <Text style={{ fontFamily: on ? f.display : f.bodyMed, fontSize: 13, color: on ? c.onLime : c.onVariant }} numberOfLines={1}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {/* Sozlamalar */}
         <View style={{ gap: 12 }}>
           <Text style={t.section}>{d.account.settings}</Text>
           <View style={s.menu}>
-            <Row first icon="notifications-active" title={d.account.push} sub={d.account.pushSub} right={<Switch value={pushEnabled} onValueChange={setPushEnabled} trackColor={{ false: c.highest, true: c.ink }} thumbColor="#FFFFFF" />} />
+            <Row first icon="notifications-active" title={d.account.push} sub={d.account.pushSub} right={<Switch value={pushEnabled} onValueChange={setPushEnabled} trackColor={{ false: c.highest, true: c.switchOn }} thumbColor={currentScheme() === "dark" ? c.onPrimary : "#FFFFFF"} {...({ activeThumbColor: currentScheme() === "dark" ? c.onPrimary : "#FFFFFF", activeTrackColor: c.switchOn } as object)} />} />
             <Row icon="credit-card" title={d.account.cards} sub={d.account.cardsSub} right={soon} />
             <Row icon="redeem" title={d.account.bonus} right={soon} />
             <Row icon="description" title={d.account.terms} onPress={() => web("terms")} />
@@ -289,7 +314,10 @@ export default function ProfileScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
+  segment: { flexDirection: "row", gap: 4, padding: 4, borderRadius: 999, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
+  segItem: { flex: 1, height: 42, borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  segOn: { backgroundColor: c.lime },
   headCard: { backgroundColor: c.low, borderRadius: 24, padding: 16, gap: 16, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
   avatarText: { fontFamily: f.display, fontSize: 24, color: c.onLime },
@@ -315,4 +343,4 @@ const s = StyleSheet.create({
   soon: { fontFamily: f.bodySemi, fontSize: 10, color: c.onSurface, backgroundColor: c.container, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
   helpBtn: { flex: 1, height: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, backgroundColor: c.low, borderWidth: 1, borderColor: c.hairline },
   logout: { height: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, backgroundColor: c.errorSoft },
-});
+}));

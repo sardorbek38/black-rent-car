@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { fetchReviews, sendReview, type ReviewError, type Reviews as Data } from "../lib/api";
 import { apiLocale, type Dict, type Locale } from "../lib/i18n";
-import { c, f, t } from "../lib/theme";
+import { c, f, t, themed } from "../lib/theme";
 import { GoldButton, Icon, SectionTitle, Skeleton } from "./ui";
 
 export function Stars({ value, size = 16 }: { value: number; size?: number }) {
@@ -108,10 +108,10 @@ export function Reviews({ slug, locale, d }: { slug: string; locale: Locale; d: 
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   card: { backgroundColor: c.low, borderRadius: 12, padding: 14, gap: 6 },
   writeBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 999, borderWidth: 1.5, borderColor: c.primary, paddingVertical: 12 },
   label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", letterSpacing: 0.9 },
   input: { backgroundColor: c.lowest, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, fontFamily: f.body, fontSize: 15, color: c.onSurface, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
   err: { fontFamily: f.body, fontSize: 12.5, color: c.error },
-});
+}));

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../lib/profile";
-import { c, f } from "../lib/theme";
+import { c, currentScheme, f, themed } from "../lib/theme";
 import { Icon, tap, type IconName } from "./ui";
 
 const ICONS: Record<string, IconName> = { index: "home", cars: "directions-car", bookings: "event-note", profile: "person" };
@@ -33,9 +33,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       <View style={s.shadow} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         <View style={s.bar}>
           {nativeGlass ? (
-            <GlassView glassEffectStyle="regular" colorScheme="light" tintColor="rgba(255,255,255,0.55)" style={StyleSheet.absoluteFill} />
+            <GlassView glassEffectStyle="regular" colorScheme={currentScheme()} tintColor={currentScheme() === "dark" ? "rgba(20,20,20,0.55)" : "rgba(255,255,255,0.55)"} style={StyleSheet.absoluteFill} />
           ) : Platform.OS === "ios" ? (
-            <BlurView intensity={60} tint="systemThinMaterialLight" style={StyleSheet.absoluteFill} />
+            <BlurView intensity={60} tint={currentScheme() === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"} style={StyleSheet.absoluteFill} />
           ) : null}
           {/* shisha yaltirashi: yuqori chetda yorug' chiziq */}
           {nativeGlass ? null : <View pointerEvents="none" style={s.sheen} />}
@@ -78,21 +78,21 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 
 export const TAB_BAR_SPACE = 128;
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   wrap: { position: "absolute", left: 16, right: 16 },
   shadow: {
     borderRadius: BAR_H / 2,
-    shadowColor: "#181A17", shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10,
+    shadowColor: c.shadow, shadowOpacity: currentScheme() === "dark" ? 0.5 : 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10,
   },
   bar: {
     height: BAR_H, borderRadius: BAR_H / 2, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingHorizontal: INSET,
-    borderWidth: 1, borderColor: "rgba(255,255,255,0.95)",
-    backgroundColor: nativeGlass ? "transparent" : Platform.OS === "ios" ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.97)",
+    borderWidth: 1, borderColor: c.glassEdge,
+    backgroundColor: nativeGlass ? "transparent" : Platform.OS === "ios" ? c.glassBgIos : c.glassBg,
     ...(Platform.OS === "web"
-      ? ({ backdropFilter: "blur(28px) saturate(180%)", WebkitBackdropFilter: "blur(28px) saturate(180%)", backgroundColor: "rgba(255,255,255,0.78)" } as object)
+      ? ({ backdropFilter: "blur(28px) saturate(180%)", WebkitBackdropFilter: "blur(28px) saturate(180%)", backgroundColor: c.glassBgWeb } as object)
       : null),
   },
-  sheen: { position: "absolute", left: 28, right: 28, top: 0, height: 1, backgroundColor: "rgba(255,255,255,0.9)" },
+  sheen: { position: "absolute", left: 28, right: 28, top: 0, height: 1, backgroundColor: c.glassEdge },
   active: {
     position: "absolute", left: INSET, top: INSET, bottom: INSET, borderRadius: (BAR_H - INSET * 2) / 2,
     backgroundColor: c.lime,
@@ -100,6 +100,6 @@ const s = StyleSheet.create({
   item: { flex: 1, height: "100%", alignItems: "center", justifyContent: "center", gap: 3 },
   label: { fontFamily: f.bodyMed, fontSize: 11, color: c.onSurface },
   labelOn: { fontFamily: f.display, color: c.onLime },
-  badge: { position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: c.ink, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#fff" },
+  badge: { position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: c.low },
   badgeText: { fontFamily: f.display, fontSize: 9, color: c.onPrimary },
-});
+}));

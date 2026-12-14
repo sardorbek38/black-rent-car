@@ -15,7 +15,7 @@ import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { site, telegramHref } from "../../lib/site";
 import { useStore } from "../../lib/store";
-import { c, f, shadowSoft, t } from "../../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../../lib/theme";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -152,7 +152,7 @@ export default function Home() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   px: { paddingHorizontal: 16 },
   h1: { fontFamily: f.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.9, color: c.onSurface, paddingHorizontal: 4 },
   hero: { height: 176, borderRadius: 26, overflow: "hidden", backgroundColor: c.ink },
@@ -169,4 +169,4 @@ const s = StyleSheet.create({
   perkText: { flexShrink: 1, fontFamily: f.bodySemi, fontSize: 12, color: c.onSurface },
   help: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 24, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low },
   iconSqLg: { width: 44, height: 44, borderRadius: 14, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
-});
+}));

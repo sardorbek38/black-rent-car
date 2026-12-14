@@ -5,7 +5,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { reverseGeocode } from "../lib/api";
 import { apiLocale, type Dict, type Locale } from "../lib/i18n";
 import { API_BASE } from "../lib/site";
-import { c, t } from "../lib/theme";
+import { c, t, themed } from "../lib/theme";
 import { GoldButton, Icon } from "./ui";
 
 export type Point = { lat: number; lng: number };
@@ -81,8 +81,8 @@ export function MapSheet({ visible, value, onClose, onDone, locale, d }: {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
   foot: { padding: 16, gap: 12, backgroundColor: c.container },
-});
+}));
