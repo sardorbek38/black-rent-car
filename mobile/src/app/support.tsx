@@ -7,7 +7,7 @@ import { Dot, Icon, IconCircle, type IconName } from "../components/ui";
 import { site, telegramHref, whatsappHref } from "../lib/site";
 import { apiLocale } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { c, f, t } from "../lib/theme";
+import { c, f, shadowSoft, t } from "../lib/theme";
 
 function Item({ icon, label, value, sub, action }: { icon: IconName; label: string; value: string; sub?: string; action?: ReactNode }) {
   return (
@@ -17,7 +17,7 @@ function Item({ icon, label, value, sub, action }: { icon: IconName; label: stri
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[t.labelSm, { color: c.onVariant, textTransform: "uppercase" }]}>{label}</Text>
           <Text style={[t.labelLg, { fontSize: 15 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{value}</Text>
-          {sub ? <Text style={[t.bodySm, { color: "rgba(209,197,180,0.8)" }]} numberOfLines={1}>{sub}</Text> : null}
+          {sub ? <Text style={[t.bodySm, { color: c.onVariant }]} numberOfLines={1}>{sub}</Text> : null}
         </View>
       </View>
       {action}
@@ -35,7 +35,7 @@ function SmallBtn({ label, icon, onPress, gold }: { label?: string; icon: IconNa
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.95 : 1 }] })}>
       {gold ? (
-        <LinearGradient colors={[c.primaryFixed, c.primary]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={s.smallBtn}>{inner}</LinearGradient>
+        <LinearGradient colors={[c.ink, c.ink]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={s.smallBtn}>{inner}</LinearGradient>
       ) : (
         <View style={[s.smallBtn, { backgroundColor: c.highest }]}>{inner}</View>
       )}
@@ -138,10 +138,10 @@ export default function Support() {
 
         {/* Yordam */}
         <LinearGradient colors={[c.low, c.container, c.low]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.card, { flexDirection: "row", gap: 12 }]}>
-          <View style={[s.square, { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(232,193,118,0.15)" }]}><Icon name="support-agent" size={24} /></View>
+          <View style={[s.square, { width: 44, height: 44, borderRadius: 22, backgroundColor: c.lime }]}><Icon name="support-agent" size={24} /></View>
           <View style={{ flex: 1, gap: 4 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text style={[t.headlineSm, { color: c.primary, flexShrink: 1 }]}>{d.contacts.supportTitle}</Text>
+              <Text style={[t.headlineSm, { color: c.onSurface, flexShrink: 1 }]}>{d.contacts.supportTitle}</Text>
               <Text style={s.badge247} numberOfLines={1}>24/7</Text>
             </View>
             <Text style={[t.bodySm, { lineHeight: 21 }]}>{d.contacts.supportText}</Text>
@@ -161,13 +161,13 @@ export default function Support() {
 }
 
 const s = StyleSheet.create({
-  card: { backgroundColor: c.low, borderRadius: 18, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline },
-  faq: { backgroundColor: c.container, borderRadius: 12, padding: 14, gap: 8 },
+  card: { backgroundColor: c.low, borderRadius: 24, padding: 16, gap: 12, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
+  faq: { backgroundColor: c.container, borderRadius: 16, padding: 14, gap: 8 },
   mini: { ...t.labelSm, color: c.onVariant, backgroundColor: c.container, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
-  item: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, backgroundColor: c.container, borderRadius: 12, padding: 14 },
+  item: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, backgroundColor: c.container, borderRadius: 16, padding: 14 },
   smallBtn: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 8, minWidth: 36, justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "rgba(32,31,31,0.7)", borderRadius: 12, padding: 12 },
-  square: { width: 32, height: 32, borderRadius: 8, backgroundColor: c.highest, alignItems: "center", justifyContent: "center", marginTop: 2 },
-  badge247: { flexShrink: 0, fontFamily: f.extra, fontSize: 10, color: c.onPrimary, backgroundColor: c.primary, paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: c.container, borderRadius: 16, padding: 12 },
+  square: { width: 34, height: 34, borderRadius: 11, backgroundColor: c.low, alignItems: "center", justifyContent: "center", marginTop: 2 },
+  badge247: { flexShrink: 0, fontFamily: f.extra, fontSize: 10, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
   supportBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", marginTop: 8, backgroundColor: c.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
 });

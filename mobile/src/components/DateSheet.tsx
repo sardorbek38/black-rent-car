@@ -227,7 +227,7 @@ export function RangeSheet({ visible, start, end, focus = "start", onApply, onCl
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)" },
+  backdrop: { flex: 1, backgroundColor: "rgba(24,26,23,0.45)" },
   sheet: { backgroundColor: c.surface, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderTopWidth: 1, borderColor: c.hairline, paddingHorizontal: 20, paddingTop: 12, gap: 16 },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: c.container },
   close: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },

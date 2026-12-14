@@ -8,7 +8,7 @@ import { formatSum } from "../lib/format";
 import { carImage } from "../lib/images";
 import { site } from "../lib/site";
 import { useStore } from "../lib/store";
-import { c, f, t } from "../lib/theme";
+import { c, f, shadowSoft, t } from "../lib/theme";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const day = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:00`; };
@@ -29,13 +29,13 @@ export default function Done() {
     <ScrollView style={{ backgroundColor: c.surface }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32, gap: 20 }}>
       {/* Tabrik */}
       <View style={{ alignItems: "center" }}>
-        <LinearGradient colors={[c.primaryContainer, c.primary, c.primaryFixed]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={s.ring}>
-          <View style={s.ringInner}><Icon name="check" size={40} /></View>
+        <LinearGradient colors={[c.lime, c.lime, c.lime]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={s.ring}>
+          <View style={s.ringInner}><Icon name="check" size={40} color={c.onLime} /></View>
         </LinearGradient>
         <Text style={[t.headlineMd, { textAlign: "center", marginBottom: 8 }]}>{d.done.title}</Text>
         <Text style={[t.bodyMd, { color: c.onVariant, textAlign: "center", maxWidth: 320, marginBottom: 16 }]}>{d.done.lead}</Text>
         <View style={s.idPill}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.primary }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.green }} />
           <Text style={[t.labelMd, { fontFamily: f.display, color: c.primary, letterSpacing: 1 }]}>{d.done.id}: #{p.code}</Text>
         </View>
       </View>
@@ -49,7 +49,7 @@ export default function Done() {
           </View>
           <View style={s.pending}>
             <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.secondary }} />
-            <Text style={[t.labelSm, { color: c.primaryFixed, letterSpacing: 0.4 }]}>{d.done.pending}</Text>
+            <Text style={[t.labelSm, { color: c.amberText, letterSpacing: 0.2 }]}>{d.done.pending}</Text>
           </View>
         </View>
         <View style={s.carRow}>
@@ -96,14 +96,14 @@ export default function Done() {
 }
 
 const s = StyleSheet.create({
-  glow: { position: "absolute", top: -24, width: 176, height: 176, borderRadius: 88, backgroundColor: "rgba(232,193,118,0.08)" },
-  ring: { width: 80, height: 80, borderRadius: 40, padding: 2, marginBottom: 20, shadowColor: c.primaryContainer, shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
-  ringInner: { flex: 1, borderRadius: 38, backgroundColor: c.lowest, alignItems: "center", justifyContent: "center" },
+  glow: { position: "absolute", top: -24, width: 176, height: 176, borderRadius: 88, backgroundColor: c.limeSoft },
+  ring: { width: 88, height: 88, borderRadius: 44, padding: 0, marginBottom: 20, shadowColor: c.lime, shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
+  ringInner: { flex: 1, borderRadius: 44, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
   idPill: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.container, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
-  receipt: { backgroundColor: c.low, borderRadius: 16, padding: 20, gap: 16, overflow: "hidden" },
-  receiptHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: -20, marginTop: -20, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, backgroundColor: "rgba(32,31,31,0.4)" },
-  pending: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(91,67,5,0.6)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  carRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.container, borderRadius: 12, padding: 12 },
-  help: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "rgba(32,31,31,0.6)", borderRadius: 12, padding: 14 },
+  receipt: { backgroundColor: c.low, borderRadius: 24, padding: 20, gap: 16, overflow: "hidden", borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
+  receiptHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: -20, marginTop: -20, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, backgroundColor: c.container },
+  pending: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: c.amberSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  carRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.container, borderRadius: 16, padding: 12 },
+  help: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: c.low, borderRadius: 20, padding: 14, borderWidth: 1, borderColor: c.hairline },
   helpIcon: { padding: 8, borderRadius: 8, backgroundColor: c.high },
 });

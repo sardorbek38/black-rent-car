@@ -8,7 +8,7 @@ import { RangeSheet } from "../../components/DateSheet";
 import { DocsPicker, emptyDocs } from "../../components/DocsPicker";
 import { BackHeader } from "../../components/Header";
 import { MapSheet, type Point } from "../../components/MapSheet";
-import { FadeIn, GoldButton, Icon, tap, type IconName } from "../../components/ui";
+import { FadeIn, GoldButton, Icon, SectionTitle, tap, type IconName } from "../../components/ui";
 import { MONTH } from "../../components/DatePick";
 import { checkPromo, createBooking, fetchBusy, fetchCar, type BookingError, type PromoError } from "../../lib/api";
 import { getPushToken } from "../../lib/push";
@@ -18,7 +18,7 @@ import { carImage } from "../../lib/images";
 import { useProfile } from "../../lib/profile";
 import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { c, f, t } from "../../lib/theme";
+import { c, f, shadowSoft, t } from "../../lib/theme";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -28,8 +28,14 @@ function defaultStart() {
 }
 
 /** Bron formasining bo'limi (v0: sarlavhasiz, faqat oraliq) */
-function Section({ children, delay = 0 }: { step?: number; title?: string; right?: ReactNode; children: ReactNode; delay?: number }) {
-  return <FadeIn delay={delay} style={{ gap: 24 }}>{children}</FadeIn>;
+/** Figma "04 · Bron qilish": raqamli oq karta (laym doirada qadam raqami + sarlavha) */
+function Section({ children, delay = 0, step, title }: { step?: number; title?: string; right?: ReactNode; children: ReactNode; delay?: number }) {
+  return (
+    <FadeIn delay={delay} style={s.section}>
+      {title ? <SectionTitle step={step} title={title} /> : null}
+      {children}
+    </FadeIn>
+  );
 }
 
 function Field({ label, extra, children, error }: { label: string; extra?: ReactNode; children: ReactNode; error?: string | null }) {
@@ -198,7 +204,7 @@ export default function Book() {
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <BackHeader title={d.form.title} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, gap: 24, paddingBottom: insets.bottom + 140 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, gap: 14, paddingBottom: insets.bottom + 140 }} keyboardShouldPersistTaps="handled">
           {/* Tanlangan mashina */}
           <View style={s.carCard}>
             <Image source={carImage(car.images[0])} style={s.thumb} contentFit="cover" />
@@ -208,7 +214,7 @@ export default function Book() {
             </View>
           </View>
 
-          <Section>
+          <Section step={1} title={d.form.stepYou}>
             <Field label={d.form.name} error={errText("name")} extra={profile.name && name === profile.name ? <Text style={s.fromProfile}>{d.form.fromProfile}</Text> : undefined}>
               <TextInput value={name} onChangeText={setName} placeholder={d.form.namePh} placeholderTextColor={c.onVariant} style={[s.input, s.text, error === "name" && s.inputErr]} autoComplete="name" textContentType="name" maxLength={80} />
             </Field>
@@ -237,8 +243,8 @@ export default function Book() {
             </Field>
           </Section>
 
-          <Section delay={60}>
-            <Field label={d.form.stepWhen}>
+          <Section delay={60} step={2} title={d.form.stepWhen}>
+            <View style={{ gap: 8 }}>
               <Pressable onPress={() => setSheet("start")} style={({ pressed }) => [s.input, s.dateBtn, pressed && { backgroundColor: c.container }, dateErr && s.inputErr]}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
                   <Icon name="calendar-month" size={18} />
@@ -247,10 +253,10 @@ export default function Book() {
                 <Text style={s.daysChip}>{days} {d.form.dayUnit}</Text>
               </Pressable>
               {dateErr ? <Text style={s.err}>{errText("dates") ?? errText("past") ?? d.form.errors.busy}</Text> : null}
-            </Field>
+            </View>
           </Section>
 
-          <Section delay={120}>
+          <Section delay={120} step={3} title={d.form.stepWhere}>
             <Field label={d.form.pickup}>
               <View style={{ gap: 8 }}>
                 <Option icon="local-shipping" label={d.form.delivery} active={pickup === "DELIVERY"} onPress={() => setPickup("DELIVERY")} />
@@ -286,7 +292,7 @@ export default function Book() {
             )}
           </Section>
 
-          <Section delay={180}>
+          <Section delay={180} step={4} title={d.form.stepExtra}>
             <Field label={d.form.docsTitle} extra={d.form.optional}>
               {profileDocs ? (
                 <View style={s.docsOk}>
@@ -430,29 +436,30 @@ export default function Book() {
 }
 
 const s = StyleSheet.create({
-  carCard: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 24, padding: 12, borderWidth: 1, borderColor: c.hairline },
+  section: { backgroundColor: c.low, borderRadius: 24, padding: 16, gap: 18, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
+  carCard: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 24, padding: 8, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   thumb: { width: 96, height: 64, borderRadius: 16, backgroundColor: c.surface },
-  docsOk: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: c.hairline },
-  iconSq: { width: 48, height: 48, borderRadius: 12, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
-  fromProfile: { fontFamily: f.bodyMed, fontSize: 11, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  docsOk: { flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: c.low, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: c.hairline },
+  iconSq: { width: 48, height: 48, borderRadius: 14, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
+  fromProfile: { fontFamily: f.bodySemi, fontSize: 11, color: c.greenText, backgroundColor: c.greenSoft, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   label: { fontFamily: f.bodyMed, fontSize: 12, color: c.onVariant },
-  input: { height: 56, backgroundColor: c.low, borderRadius: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: c.hairline },
+  input: { height: 54, backgroundColor: c.low, borderRadius: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: c.outlineVariant },
   inputErr: { borderColor: c.error },
   text: { fontFamily: f.body, fontSize: 14, color: c.onSurface, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
   prefix: { flexDirection: "row", alignItems: "center", gap: 8, borderRightWidth: 1, borderRightColor: c.hairline, paddingRight: 12, height: 24 },
   flag: { width: 20, height: 14, borderRadius: 2, overflow: "hidden" },
   dateBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  daysChip: { fontFamily: f.bodyMed, fontSize: 11, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  daysChip: { fontFamily: f.bodySemi, fontSize: 11, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
   err: { fontFamily: f.body, fontSize: 12, color: c.error },
-  option: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, paddingHorizontal: 16, paddingVertical: 14 },
-  optionOn: { borderColor: c.goldBorder, backgroundColor: "rgba(212,175,55,0.08)" },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: c.hairline, alignItems: "center", justifyContent: "center" },
+  option: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderColor: "transparent", backgroundColor: c.container, paddingHorizontal: 16, paddingVertical: 14 },
+  optionOn: { borderColor: c.ink, backgroundColor: c.low },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: c.outline, alignItems: "center", justifyContent: "center" },
   radioOn: { backgroundColor: c.primary, borderColor: c.primary },
-  summary: { backgroundColor: c.low, borderRadius: 24, padding: 20, gap: 12, borderWidth: 1, borderColor: c.hairline },
+  summary: { backgroundColor: c.low, borderRadius: 24, padding: 18, gap: 12, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   sumRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
   sumKey: { fontFamily: f.body, fontSize: 14, color: c.onVariant, flexShrink: 1 },
   sumVal: { fontFamily: f.bodyMed, fontSize: 14, color: c.onSurface },
-  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.goldTint },
-  alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 16, backgroundColor: "rgba(229,72,77,0.08)", padding: 12 },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: c.hairline, backgroundColor: "rgba(10,10,10,0.95)" },
+  mapBtn: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: c.lime },
+  alert: { flexDirection: "row", gap: 8, alignItems: "center", borderRadius: 16, backgroundColor: c.errorSoft, padding: 12 },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 16, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: "#fff", ...shadowSoft, shadowOffset: { width: 0, height: -4 } },
 });

@@ -3,7 +3,7 @@ import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
 import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useFonts } from "expo-font";
-import { DarkTheme, Stack, ThemeProvider } from "expo-router";
+import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -17,8 +17,8 @@ import { c } from "../lib/theme";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const theme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: c.surface, card: c.surface, text: c.onSurface, border: c.hairline, primary: c.primary },
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: c.surface, card: c.surface, text: c.onSurface, border: c.hairline, primary: c.primary },
 };
 
 export default function RootLayout() {
@@ -38,7 +38,7 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <StoreProvider>
           <ProfileProvider>
-          <StatusBar style="light" />
+          <StatusBar style={intro ? "light" : "dark"} />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface }, animation: "slide_from_right", animationDuration: 280 }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="car/[slug]" />
