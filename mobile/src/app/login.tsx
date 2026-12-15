@@ -10,7 +10,7 @@ import { formatPhoneLocal } from "../lib/format";
 import { apiLocale } from "../lib/i18n";
 import { useProfile } from "../lib/profile";
 import { useStore } from "../lib/store";
-import { c, f, t } from "../lib/theme";
+import { c, f, t, themed } from "../lib/theme";
 
 // Akkauntga kirish: 1) ism + telefon raqam, 2) Telegram botdan (yoki SMS'dan) kelgan 6 xonali kod.
 // Telegram: raqam botda birinchi marta bo'lsa bot ochiladi, mijoz kontaktini ulashadi va bot kodni yuboradi;
@@ -232,8 +232,8 @@ export default function Login() {
   );
 }
 
-const s = StyleSheet.create({
-  badge: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.goldTint, borderWidth: 1, borderColor: c.goldBorder, alignItems: "center", justifyContent: "center" },
+const s = themed(() => StyleSheet.create({
+  badge: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
   label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", marginBottom: -4 },
   input: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.container, borderRadius: 14, paddingHorizontal: 14, minHeight: 56, borderWidth: 1, borderColor: c.hairline },
   text: { flex: 1, fontFamily: f.body, fontSize: 15, color: c.onSurface, paddingVertical: 12, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
@@ -246,7 +246,7 @@ const s = StyleSheet.create({
   hidden: { position: "absolute", width: "100%", height: "100%", opacity: 0.011, color: "transparent" },
   link: { ...t.labelLg, color: c.primary },
   perks: { backgroundColor: c.low, borderRadius: 20, padding: 16, gap: 14, borderWidth: 1, borderColor: c.hairline },
-  note: { flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: c.goldTint, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: c.goldBorder },
-  num: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.goldTint, borderWidth: 1, borderColor: c.goldBorder, alignItems: "center", justifyContent: "center" },
-  soon: { flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: c.low, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: c.goldBorder },
-});
+  note: { flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: c.container, borderRadius: 16, padding: 12 },
+  num: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.lime, alignItems: "center", justifyContent: "center" },
+  soon: { flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: c.low, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: c.hairline },
+}));

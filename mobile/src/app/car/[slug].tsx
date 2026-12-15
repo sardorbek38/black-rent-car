@@ -17,7 +17,7 @@ import { fetchBusy } from "../../lib/api";
 import type { BusyRange } from "../../lib/busy";
 import { apiLocale } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { c, f, shadowGold, t } from "../../lib/theme";
+import { c, f, shadowSoft, t, themed } from "../../lib/theme";
 
 export default function CarScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -68,7 +68,8 @@ export default function CarScreen() {
     ["support-agent", d.car.perkSupport],
     ["workspace-premium", d.car.guaranteeTitle],
   ];
-  const galleryH = Math.round(width * 0.9);
+  const galleryW = width;
+  const galleryH = Math.round(width * 0.95);
 
   const share = () =>
     Share.share({ message: `${d.car.shareText.replace("{car}", name)}\n${API_BASE}/${apiLocale(locale)}/cars/${car.slug}\n${site.phone}` }).catch(() => {});
@@ -76,41 +77,42 @@ export default function CarScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.surface }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 130 + insets.bottom }} keyboardShouldPersistTaps="handled">
-        {/* Galereya */}
-        <View style={{ height: galleryH, backgroundColor: c.surface }}>
+        {/* Galereya: ekran eniga to'liq katta rasm, ustida orqaga, ulashish va yurakcha */}
+        <View style={[s.gallery, { height: galleryH }]}>
           <ScrollView
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
-            onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width))}
+            onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / galleryW))}
             scrollEventThrottle={64}
           >
             {car.images.map((img, i) => (
-              <Pressable key={img} onPress={() => setViewer(i)} style={{ width, height: galleryH }}>
+              <Pressable key={img} onPress={() => setViewer(i)} style={{ width: galleryW, height: galleryH }}>
                 <Image source={carImage(img)} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
               </Pressable>
             ))}
           </ScrollView>
+          <LinearGradient pointerEvents="none" colors={["rgba(24,26,23,0.35)", "transparent"]} style={s.topFade} />
           <LinearGradient pointerEvents="none" colors={["transparent", c.surface]} style={s.fade} />
-          <View style={[s.topBtns, { top: insets.top + 12 }]}>
+          <View style={[s.topBtns, { top: insets.top + 10 }]}>
             <FloatBack />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
-                <Icon name="share" size={18} color={c.onSurface} />
-              </Pressable>
-              <Heart slug={car.slug} size={19} />
-            </View>
+            <View style={{ flex: 1 }} />
+            <Pressable accessibilityLabel={d.common.share} onPress={share} style={s.share}>
+              <Icon name="share" size={18} />
+            </Pressable>
+            <Heart slug={car.slug} size={19} />
           </View>
           <View style={s.dots}>
             {car.images.map((img, i) => <View key={img} style={[s.dot, i === page && s.dotActive]} />)}
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: 20, gap: 28, paddingTop: 8 }}>
+        <View style={{ paddingHorizontal: 16, gap: 22, paddingTop: 4 }}>
           {/* Sarlavha */}
           <FadeIn style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <Text style={s.classChip}>{d.carClass[car.carClass]}</Text>
+              {car.year ? <Text style={{ fontFamily: f.bodySemi, fontSize: 14, color: c.onVariant }}>{car.year}</Text> : null}
               <View style={s.status}>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: busy ? c.error : c.green }} />
                 <Text style={{ fontFamily: f.bodyMed, fontSize: 12, color: busy ? c.error : c.onVariant }}>{busy ? busyLabel : d.common.available}</Text>
@@ -122,14 +124,14 @@ export default function CarScreen() {
           {/* Xususiyatlar */}
           <FadeIn delay={60} style={{ gap: 12 }}>
             <Text style={t.section}>{d.car.specs}</Text>
-            <View style={s.grid}>
+            <View style={[s.card, s.grid]}>
               {tiles.map((x) => (
-                <View key={x.label} style={[s.tile, { width: Math.floor((width - 40 - 20) / 3) }]}>
-                  <Icon name={x.icon} size={20} />
-                  <View>
-                    <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onSurface }} numberOfLines={1}>{x.value}</Text>
-                    <Text style={{ fontFamily: f.body, fontSize: 11, color: c.onVariant }} numberOfLines={1}>{x.label}</Text>
+                <View key={x.label} style={[s.tile, { width: Math.floor((width - 32 - 34) / 3) }]}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                    <Icon name={x.icon} size={14} color={c.onVariant} />
+                    <Text style={{ fontFamily: f.body, fontSize: 12, color: c.onVariant }} numberOfLines={1}>{x.label}</Text>
                   </View>
+                  <Text style={{ fontFamily: f.display, fontSize: 15, color: c.onSurface }} numberOfLines={1}>{x.value}</Text>
                 </View>
               ))}
             </View>
@@ -138,7 +140,7 @@ export default function CarScreen() {
           {/* Tavsif */}
           <View style={{ gap: 8 }}>
             <Text style={t.section}>{d.car.about}</Text>
-            <Text style={{ fontFamily: f.body, fontSize: 14, lineHeight: 22, color: "rgba(255,255,255,0.8)" }}>{locale === "uz" ? car.descriptionUz : car.descriptionRu}</Text>
+            <Text style={{ fontFamily: f.body, fontSize: 14, lineHeight: 22, color: c.onVariant }}>{locale === "uz" ? car.descriptionUz : car.descriptionRu}</Text>
           </View>
 
           {/* Narxlar */}
@@ -202,35 +204,37 @@ export default function CarScreen() {
           ) : <PriceLine value={null} d={d} size={14} />}
         </View>
         <Pressable accessibilityLabel={d.common.callFull} onPress={() => Linking.openURL(site.phoneHref)} style={s.round}>
-          <Icon name="call" size={19} color={c.onSurface} />
+          <Icon name="call" size={20} />
         </Pressable>
         <Pressable onPress={() => { tap("medium"); router.push(`/book/${car.slug}`); }} style={({ pressed }) => [s.bookBtn, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}>
-          <Text style={{ fontFamily: f.display, fontSize: 14, color: c.onPrimary }} numberOfLines={1}>{d.car.bookNow}</Text>
+          <Text style={{ fontFamily: f.bodySemi, fontSize: 15, color: c.onPrimary }} numberOfLines={1}>{d.common.book}</Text>
         </Pressable>
       </View>
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 96 },
-  topBtns: { position: "absolute", left: 20, right: 20, flexDirection: "row", justifyContent: "space-between" },
-  share: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(10,10,10,0.6)", alignItems: "center", justifyContent: "center" },
-  dots: { position: "absolute", bottom: 16, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.4)" },
-  dotActive: { width: 24, backgroundColor: c.primary },
-  h1: { fontFamily: f.display, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: c.onSurface },
-  classChip: { fontFamily: f.bodyMed, fontSize: 11, color: c.primary, borderWidth: 1, borderColor: "rgba(212,175,55,0.3)", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+const s = themed(() => StyleSheet.create({
+  gallery: { backgroundColor: c.ink },
+  topFade: { position: "absolute", left: 0, right: 0, top: 0, height: 120 },
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 90 },
+  topBtns: { position: "absolute", left: 16, right: 16, flexDirection: "row", gap: 8 },
+  share: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.floatBg, alignItems: "center", justifyContent: "center" },
+  dots: { position: "absolute", bottom: 22, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.6)" },
+  dotActive: { width: 18, backgroundColor: c.lime },
+  h1: { fontFamily: f.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.9, color: c.onSurface },
+  classChip: { fontFamily: f.bodySemi, fontSize: 12, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, overflow: "hidden" },
   status: { flexDirection: "row", alignItems: "center", gap: 6 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { backgroundColor: c.low, borderRadius: 16, padding: 12, gap: 8, borderWidth: 1, borderColor: c.hairline },
-  card: { backgroundColor: c.low, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderColor: c.hairline },
+  grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 14, columnGap: 8, paddingVertical: 16 },
+  tile: { gap: 4 },
+  card: { backgroundColor: c.low, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, borderColor: c.hairline, ...shadowSoft },
   priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, paddingVertical: 12 },
   rowLine: { borderTopWidth: 1, borderTopColor: c.hairline },
-  pct: { fontFamily: f.display, fontSize: 10, color: c.primary, backgroundColor: c.goldTint, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  pct: { fontFamily: f.display, fontSize: 10, color: c.onLime, backgroundColor: c.lime, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
   perk: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
-  perkIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: c.goldTint, alignItems: "center", justifyContent: "center" },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopColor: c.hairline, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 16, backgroundColor: "rgba(10,10,10,0.95)" },
-  round: { width: 56, height: 56, borderRadius: 16, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-  bookBtn: { height: 56, borderRadius: 16, backgroundColor: c.primary, paddingHorizontal: 24, alignItems: "center", justifyContent: "center", ...shadowGold },
-});
+  perkIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 14, backgroundColor: c.sheet, ...shadowSoft, shadowOffset: { width: 0, height: -4 } },
+  round: { width: 54, height: 54, borderRadius: 27, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
+  bookBtn: { height: 54, borderRadius: 999, backgroundColor: c.primary, paddingHorizontal: 28, alignItems: "center", justifyContent: "center" },
+}));

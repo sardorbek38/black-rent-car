@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../lib/profile";
-import { c, f } from "../lib/theme";
+import { c, currentScheme, f, themed } from "../lib/theme";
 import { Icon, tap, type IconName } from "./ui";
 
 const ICONS: Record<string, IconName> = { index: "home", cars: "directions-car", bookings: "event-note", profile: "person" };
@@ -15,7 +15,7 @@ const INSET = 5; // faol "kapsula" chetdan qancha ichkarida
 // iOS 26+ da haqiqiy Apple Liquid Glass, qolgan joyda shisha effektining o'xshashi
 const nativeGlass = Platform.OS === "ios" && isLiquidGlassAvailable();
 
-/** Liquid Glass uslubidagi suzuvchi pastki menyu: shaffof shisha kapsula, faol bo'lim ostida siljiydigan oltin kapsula */
+/** Figma: suzuvchi oq shisha menyu, faol bo'lim ostida siljiydigan laym kapsula */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { bookings } = useProfile();
@@ -33,9 +33,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       <View style={s.shadow} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         <View style={s.bar}>
           {nativeGlass ? (
-            <GlassView glassEffectStyle="regular" colorScheme="dark" tintColor="rgba(10,10,10,0.35)" style={StyleSheet.absoluteFill} />
+            <GlassView glassEffectStyle="regular" colorScheme={currentScheme()} tintColor={currentScheme() === "dark" ? "rgba(20,20,20,0.55)" : "rgba(255,255,255,0.55)"} style={StyleSheet.absoluteFill} />
           ) : Platform.OS === "ios" ? (
-            <BlurView intensity={60} tint="systemUltraThinMaterialDark" style={StyleSheet.absoluteFill} />
+            <BlurView intensity={60} tint={currentScheme() === "dark" ? "systemThinMaterialDark" : "systemThinMaterialLight"} style={StyleSheet.absoluteFill} />
           ) : null}
           {/* shisha yaltirashi: yuqori chetda yorug' chiziq */}
           {nativeGlass ? null : <View pointerEvents="none" style={s.sheen} />}
@@ -63,7 +63,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
                 style={({ pressed }) => [s.item, pressed && { transform: [{ scale: 0.94 }] }]}
               >
                 <View>
-                  <Icon name={ICONS[route.name] ?? "circle"} size={22} color={focused ? c.primary : "rgba(255,255,255,0.72)"} />
+                  <Icon name={ICONS[route.name] ?? "circle"} size={22} color={c.onSurface} />
                   {route.name === "bookings" && activeCount > 0 ? <View style={s.badge}><Text style={s.badgeText}>{activeCount}</Text></View> : null}
                 </View>
                 <Text style={[s.label, focused ? s.labelOn : null]} numberOfLines={1}>{label}</Text>
@@ -78,28 +78,28 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
 
 export const TAB_BAR_SPACE = 128;
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   wrap: { position: "absolute", left: 16, right: 16 },
   shadow: {
     borderRadius: BAR_H / 2,
-    shadowColor: "#000", shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 14,
+    shadowColor: c.shadow, shadowOpacity: currentScheme() === "dark" ? 0.5 : 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10,
   },
   bar: {
     height: BAR_H, borderRadius: BAR_H / 2, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingHorizontal: INSET,
-    borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.14)",
-    backgroundColor: nativeGlass ? "transparent" : Platform.OS === "ios" ? "rgba(20,20,20,0.35)" : "rgba(24,24,24,0.92)",
+    borderWidth: 1, borderColor: c.glassEdge,
+    backgroundColor: nativeGlass ? "transparent" : Platform.OS === "ios" ? c.glassBgIos : c.glassBg,
     ...(Platform.OS === "web"
-      ? ({ backdropFilter: "blur(28px) saturate(180%)", WebkitBackdropFilter: "blur(28px) saturate(180%)", backgroundColor: "rgba(24,24,24,0.62)" } as object)
+      ? ({ backdropFilter: "blur(28px) saturate(180%)", WebkitBackdropFilter: "blur(28px) saturate(180%)", backgroundColor: c.glassBgWeb } as object)
       : null),
   },
-  sheen: { position: "absolute", left: 28, right: 28, top: 0, height: 1, backgroundColor: "rgba(255,255,255,0.22)" },
+  sheen: { position: "absolute", left: 28, right: 28, top: 0, height: 1, backgroundColor: c.glassEdge },
   active: {
     position: "absolute", left: INSET, top: INSET, bottom: INSET, borderRadius: (BAR_H - INSET * 2) / 2,
-    backgroundColor: "rgba(212,175,55,0.16)", borderWidth: 1, borderColor: "rgba(212,175,55,0.35)",
+    backgroundColor: c.lime,
   },
   item: { flex: 1, height: "100%", alignItems: "center", justifyContent: "center", gap: 3 },
-  label: { fontFamily: f.bodyMed, fontSize: 10.5, color: "rgba(255,255,255,0.72)" },
-  labelOn: { fontFamily: f.display, color: c.primary },
-  badge: { position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#141414" },
+  label: { fontFamily: f.bodyMed, fontSize: 11, color: c.onSurface },
+  labelOn: { fontFamily: f.display, color: c.onLime },
+  badge: { position: "absolute", top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: c.primary, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: c.low },
   badgeText: { fontFamily: f.display, fontSize: 9, color: c.onPrimary },
-});
+}));

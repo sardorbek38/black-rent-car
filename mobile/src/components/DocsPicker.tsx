@@ -4,7 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { uploadDocument } from "../lib/api";
 import type { Dict } from "../lib/i18n";
-import { c, f, t } from "../lib/theme";
+import { c, f, t, themed } from "../lib/theme";
 import { Icon } from "./ui";
 
 export type DocKind = "LICENSE" | "PASSPORT";
@@ -147,9 +147,9 @@ export function DocsPicker({ value, onChange, d, bare }: { value: DocsState; onC
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   label: { ...t.labelMd, color: c.onVariant, textTransform: "uppercase", letterSpacing: 0.9 },
   box: { height: 118, borderRadius: 12, overflow: "hidden", backgroundColor: c.container, borderWidth: 1, borderStyle: "dashed", borderColor: c.high, alignItems: "center", justifyContent: "center" },
   badge: { alignItems: "center", gap: 3, backgroundColor: "rgba(10,10,10,0.7)", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   err: { fontFamily: f.body, fontSize: 12, color: c.error },
-});
+}));

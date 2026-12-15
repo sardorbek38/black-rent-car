@@ -7,7 +7,7 @@ import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from "react-native";
-import { c, f } from "../lib/theme";
+import { f } from "../lib/theme";
 
 const TILE = 148;
 const native = Platform.OS !== "web";
@@ -87,7 +87,7 @@ export function LaunchIntro({ onDone }: { onDone: () => void }) {
       <Animated.View pointerEvents="none" style={[s.tile, s.glow, { opacity: tileIn, transform: [{ scale: tileScale }] }]}>
         <View style={s.clip}>
           {/* Oltin fon */}
-          <LinearGradient colors={["#F2D47A", c.primary, "#9C7A1C"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={["#F2D47A", GOLD, "#9C7A1C"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
 
           {/* Qora diagonal lenta: chapdan-yuqoridan siljib kelib o'rtani yopadi, burchaklarda oltin qoladi */}
           <Animated.View
@@ -161,11 +161,14 @@ export function LaunchIntro({ onDone }: { onDone: () => void }) {
   );
 }
 
+// Ochilish animatsiyasi brend ranglarida qoladi (qora fon, oltin BR logotipi)
+const GOLD = "#D4AF37";
+
 const s = StyleSheet.create({
-  root: { backgroundColor: c.surface, alignItems: "center", justifyContent: "center", zIndex: 1000, elevation: 1000 },
+  root: { backgroundColor: "#0A0A0A", alignItems: "center", justifyContent: "center", zIndex: 1000, elevation: 1000 },
   tile: { width: TILE, height: TILE, borderRadius: 38 },
-  glow: { shadowColor: c.primary, shadowOpacity: 0.35, shadowRadius: 30, shadowOffset: { width: 0, height: 0 } },
-  clip: { flex: 1, borderRadius: 38, overflow: "hidden", backgroundColor: c.primary },
+  glow: { shadowColor: GOLD, shadowOpacity: 0.35, shadowRadius: 30, shadowOffset: { width: 0, height: 0 } },
+  clip: { flex: 1, borderRadius: 38, overflow: "hidden", backgroundColor: GOLD },
   band: {
     position: "absolute",
     left: (TILE - TILE * 1.02) / 2,
@@ -177,8 +180,8 @@ const s = StyleSheet.create({
   center: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   logo: { width: TILE * 0.8, height: TILE * 0.8, borderRadius: TILE * 0.4 },
   shine: { position: "absolute", top: -TILE * 0.4, left: TILE / 2 - 30, width: 60, height: TILE * 1.8 },
-  brand: { fontFamily: f.extra, fontSize: 30, letterSpacing: 8, color: c.onSurface, paddingLeft: 8 },
+  brand: { fontFamily: f.extra, fontSize: 30, letterSpacing: 8, color: "#FFFFFF", paddingLeft: 8 },
   subRow: { flexDirection: "row", alignItems: "center", marginTop: 6, gap: 10 },
-  line: { width: 26, height: 1, backgroundColor: c.primary },
-  sub: { fontFamily: f.bodySemi, fontSize: 12, letterSpacing: 5, color: c.primary, paddingLeft: 5 },
+  line: { width: 26, height: 1, backgroundColor: GOLD },
+  sub: { fontFamily: f.bodySemi, fontSize: 12, letterSpacing: 5, color: GOLD, paddingLeft: 5 },
 });

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { useStore } from "../lib/store";
-import { c, t } from "../lib/theme";
+import { c, t, themed } from "../lib/theme";
 import { Icon } from "./ui";
 
 export function OfflineBanner() {
@@ -15,6 +15,6 @@ export function OfflineBanner() {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   wrap: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: c.low, borderWidth: 1, borderColor: c.goldBorder, padding: 12 },
-});
+}));

@@ -5,7 +5,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { reverseGeocode } from "../lib/api";
 import { apiLocale, type Dict, type Locale } from "../lib/i18n";
 import { API_BASE } from "../lib/site";
-import { c, t } from "../lib/theme";
+import { c, t, themed } from "../lib/theme";
 import { GoldButton, Icon } from "./ui";
 
 export type Point = { lat: number; lng: number };
@@ -19,8 +19,8 @@ function html(start: Point | null) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="${API_BASE}/vendor/leaflet/leaflet.css">
 <script src="${API_BASE}/vendor/leaflet/leaflet.js"></script>
-<style>html,body,#m{margin:0;height:100%;background:#1b1b1b}
-.pin{width:36px;height:36px;margin:-34px 0 0 -18px;border-radius:50% 50% 50% 0;background:#e8c176;transform:rotate(-45deg);border:3px solid #131313;box-shadow:0 2px 6px rgba(0,0,0,.5)}</style>
+<style>html,body,#m{margin:0;height:100%;background:#F0F2EC}
+.pin{width:36px;height:36px;margin:-34px 0 0 -18px;border-radius:50% 50% 50% 0;background:#D0F574;transform:rotate(-45deg);border:3px solid #181A17;box-shadow:0 2px 6px rgba(0,0,0,.5)}</style>
 </head><body><div id="m"></div><script>
 var m=L.map('m',{zoomControl:true}).setView([${p.lat},${p.lng}],${start ? 16 : 12});
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(m);
@@ -81,8 +81,8 @@ export function MapSheet({ visible, value, onClose, onDone, locale, d }: {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
   foot: { padding: 16, gap: 12, backgroundColor: c.container },
-});
+}));

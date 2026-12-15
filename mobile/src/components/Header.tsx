@@ -1,36 +1,55 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "../lib/store";
-import { c, f } from "../lib/theme";
+import { c, f, shadowSoft, themed } from "../lib/theme";
 import { Icon } from "./ui";
 
-/** Til tugmasi: UZ → RU → EN (v0: dumaloq, ramkali tugma) */
+const CITY = { uz: "Toshkent", ru: "Ташкент", en: "Tashkent" } as const;
+
+/** Til tugmasi: UZ → RU → EN (Figma: globus + til kodi, oq kapsula) */
 export function LangButton() {
   const { locale, setLocale } = useStore();
   return (
     <Pressable
       accessibilityLabel="Tilni tanlash"
       onPress={() => setLocale(locale === "uz" ? "ru" : locale === "ru" ? "en" : "uz")}
-      style={({ pressed }) => [s.round, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [s.lang, pressed && { opacity: 0.7 }]}
       hitSlop={6}
     >
+      <Icon name="language" size={15} />
       <Text style={{ fontFamily: f.display, fontSize: 12, color: c.onSurface }}>{locale.toUpperCase()}</Text>
     </Pressable>
   );
 }
 
-/** v0: "BR" logotipi + BLACK / RENT CAR. Bosh sahifada scroll ichida turadi. */
-export function BrandHeader({ inline }: { inline?: boolean }) {
-  const insets = useSafeAreaInsets();
+/** BR logotipi: qora katak, laym harflar */
+export function Logo({ size = 40 }: { size?: number }) {
   return (
-    <View style={[s.brandRow, { paddingTop: inline ? 0 : insets.top + 12 }]}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={s.logo}><Text style={s.logoText}>BR</Text></View>
-        <View>
-          <Text style={s.black}>BLACK</Text>
-          <Text style={s.rent}>RENT CAR</Text>
+    <View style={[s.logo, { width: size, height: size, borderRadius: Math.round(size * 0.28) }]}>
+      <Text style={[s.logoText, { fontSize: Math.round(size * 0.4) }]}>BR</Text>
+    </View>
+  );
+}
+
+const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
+/** Figma: "Header / glass shell" — oq shisha kapsula: logo yoki orqaga tugmasi, nom, shahar · 24/7, til */
+function Shell({ back }: { back?: boolean }) {
+  const { locale } = useStore();
+  return (
+    <View style={s.shell}>
+      {back ? (
+        <Pressable accessibilityLabel="Orqaga" onPress={goBack} style={s.back} hitSlop={6}>
+          <Icon name="arrow-back" size={20} />
+        </Pressable>
+      ) : <Logo />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={s.brand} numberOfLines={1}>Black Rent Car</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 1 }}>
+          <View style={s.dot} />
+          <Text style={s.city} numberOfLines={1}>{CITY[locale]} • 24/7</Text>
         </View>
       </View>
       <LangButton />
@@ -38,50 +57,69 @@ export function BrandHeader({ inline }: { inline?: boolean }) {
   );
 }
 
-/** v0: bo'lim sarlavhasi (Avtomobillar, Mening bronlarim, Profil) */
-export function PageHeader({ title, right }: { title: string; right?: ReactNode }) {
+/** Bosh sahifa: scroll ichida turadigan shisha sarlavha */
+export function BrandHeader({ inline }: { inline?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.page, { paddingTop: insets.top + 16 }]}>
-      <Text style={s.pageTitle} numberOfLines={1}>{title}</Text>
-      {right}
+    <View style={{ paddingHorizontal: 16, paddingTop: inline ? 0 : insets.top + 8 }}>
+      <Shell />
     </View>
   );
 }
 
-/** v0: dumaloq ramkali orqaga tugmasi + sarlavha */
+/** Bo'lim sahifalari (Mashinalar, Bronlarim, Profil): shisha sarlavha + katta nom */
+export function PageHeader({ title, right, back }: { title: string; right?: ReactNode; back?: boolean }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[s.page, { paddingTop: insets.top + 8 }]}>
+      <Shell back={back} />
+      <View style={s.titleRow}>
+        <Text style={[s.pageTitle, title.length > 18 && { fontSize: 25, lineHeight: 30 }]} numberOfLines={2}>{title}</Text>
+        {right}
+      </View>
+    </View>
+  );
+}
+
+/** Ichki sahifalar: orqaga tugmali shisha sarlavha + katta nom */
 export function BackHeader({ title, right }: { title: string; right?: ReactNode }) {
+  return <PageHeader title={title} right={right} back />;
+}
+
+/** Faqat shisha sarlavha (sarlavhasiz) — ichki sahifalar uchun */
+export function ShellHeader({ back = true }: { back?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[s.page, { paddingTop: insets.top + 16 }]}>
-      <Pressable accessibilityLabel="Orqaga" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.back} hitSlop={6}>
-        <Icon name="arrow-back" size={20} color={c.onSurface} />
-      </Pressable>
-      <Text style={s.pageTitle} numberOfLines={1}>{title}</Text>
-      {right}
+    <View style={{ paddingHorizontal: 16, paddingTop: insets.top + 8, paddingBottom: 8, backgroundColor: c.surface, zIndex: 10 }}>
+      <Shell back={back} />
     </View>
   );
 }
 
-/** Rasm ustidagi dumaloq tugma (v0: bg-background/60 backdrop-blur) */
+/** Rasm ustidagi dumaloq oq tugma */
 export function FloatBack() {
   return (
-    <Pressable accessibilityLabel="Orqaga" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={s.float} hitSlop={6}>
-      <Icon name="arrow-back" size={20} color={c.onSurface} />
+    <Pressable accessibilityLabel="Orqaga" onPress={goBack} style={s.float} hitSlop={6}>
+      <Icon name="arrow-back" size={20} />
     </Pressable>
   );
 }
 
-const s = StyleSheet.create({
-  brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20 },
-  logo: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, borderColor: "rgba(212,175,55,0.4)", backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-  logoText: { fontFamily: f.extra, fontSize: 13, color: c.primary, letterSpacing: -0.6 },
-  black: { fontFamily: f.display, fontSize: 15, letterSpacing: 4.2, color: c.onSurface, lineHeight: 16 },
-  rent: { fontFamily: f.bodyMed, fontSize: 9, letterSpacing: 3.8, color: c.primary, marginTop: 4, lineHeight: 10 },
-  round: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-  dot: { position: "absolute", right: 10, top: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: c.primary },
-  page: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingBottom: 12, backgroundColor: c.surface, zIndex: 10 },
-  pageTitle: { flex: 1, fontFamily: f.display, fontSize: 18, letterSpacing: -0.3, color: c.onSurface },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low, alignItems: "center", justifyContent: "center" },
-  float: { width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(10,10,10,0.6)", alignItems: "center", justifyContent: "center" },
-});
+const glassBg = () => Platform.OS === "web"
+  ? ({ backgroundColor: c.glassBgWeb, backdropFilter: "blur(20px) saturate(160%)", WebkitBackdropFilter: "blur(20px) saturate(160%)" } as object)
+  : { backgroundColor: c.glassBg };
+
+const s = themed(() => StyleSheet.create({
+  shell: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 22, paddingVertical: 8, paddingLeft: 8, paddingRight: 8, borderWidth: 1, borderColor: c.glassEdge, ...glassBg(), ...shadowSoft },
+  logo: { backgroundColor: c.ink, alignItems: "center", justifyContent: "center" },
+  logoText: { fontFamily: f.extra, color: c.lime, letterSpacing: -0.8 },
+  brand: { fontFamily: f.display, fontSize: 15, letterSpacing: -0.3, color: c.onSurface },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.green },
+  city: { fontFamily: f.bodyMed, fontSize: 11, color: c.onVariant },
+  lang: { flexDirection: "row", alignItems: "center", gap: 4, height: 38, paddingHorizontal: 12, borderRadius: 19, borderWidth: 1, borderColor: c.hairline, backgroundColor: c.low },
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.container, alignItems: "center", justifyContent: "center" },
+  page: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface, zIndex: 10, gap: 14 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
+  pageTitle: { flex: 1, fontFamily: f.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.9, color: c.onSurface },
+  float: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.floatBg, alignItems: "center", justifyContent: "center", ...shadowSoft },
+}));
